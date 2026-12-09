@@ -16,3 +16,10 @@ captures/
 !gradle/wrapper/gradle-wrapper.jar
 spillway-config.local.json
 /deps/
+xcuserdata/
+DerivedData/
+.swiftpm/
+.build/
+/ios/*.xcodeproj
+/ios/**/Info.plist
+/ios/**/*.entitlements

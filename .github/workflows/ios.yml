@@ -1,0 +1,70 @@
+# Builds and tests the iPhone app. There is no Mac in development, so this workflow is the compiler:
+# `core` checks the pure-logic package on Linux (fast), `app` builds and runs the app in a Simulator.
+name: iOS
+on:
+  push:
+    paths: ['ios/**', '.github/workflows/ios.yml']
+  workflow_dispatch:
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  core:
+    runs-on: ubuntu-24.04
+    container: swift:6.2
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test
+        working-directory: ios/Packages/SpillwayCore
+  app:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)" && xcodebuild -version
+      - name: Generate project
+        working-directory: ios
+        run: brew install xcodegen && xcodegen generate
+      - name: Pick an iOS 18 iPhone Simulator (what the testers use)
+        run: |
+          xcrun simctl list devices available -j > devices.json
+          python3 - <<'PY' >> "$GITHUB_ENV"
+          import json
+          d = json.load(open('devices.json'))['devices']
+          pick = None
+          for wanted in ('iOS-18', 'iOS-'):
+              for rt in sorted(d, reverse=True):
+                  if wanted in rt:
+                      for dev in d[rt]:
+                          if dev['name'].startswith('iPhone 16') and pick is None:
+                              pick = dev['udid']
+          print('SIM=' + pick)
+          PY
+      - name: Build and test
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild test -project Spillway.xcodeproj -scheme Spillway -sdk iphonesimulator \
+            -destination "id=$SIM" -derivedDataPath build -resultBundlePath build/Test.xcresult \
+            EXCLUDED_ARCHS=x86_64 CODE_SIGNING_REQUIRED=NO 2>&1 | tee build/xcodebuild.log | grep -E "error|warning: unre|Test Case|\*\* |Testing" || true
+          grep -q "TEST SUCCEEDED" build/xcodebuild.log
+      - name: Launch and screenshot
+        working-directory: ios
+        run: |
+          APP=build/Build/Products/Debug-iphonesimulator/Spillway.app
+          codesign -d --entitlements - "$APP" || true
+          xcrun simctl bootstatus "$SIM" -b
+          xcrun simctl install "$SIM" "$APP"
+          xcrun simctl launch "$SIM" app.spillway.ios
+          sleep 8
+          mkdir -p shots && xcrun simctl io "$SIM" screenshot shots/launch.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-output
+          path: |
+            ios/shots
+            ios/build/xcodebuild.log
+          retention-days: 7

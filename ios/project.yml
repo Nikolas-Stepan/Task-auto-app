@@ -1,0 +1,77 @@
+# Generated into Spillway.xcodeproj by XcodeGen on the Mac runner; nothing Xcode-made is committed.
+name: Spillway
+options:
+  bundleIdPrefix: app.spillway
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    # Ad-hoc signing: no certificate needed, but entitlements (App Group, Keychain) still apply in the Simulator.
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGN_IDENTITY: "-"
+    DEVELOPMENT_TEAM: ""
+    TARGETED_DEVICE_FAMILY: "1,2"
+packages:
+  SpillwayCore:
+    path: Packages/SpillwayCore
+targets:
+  Spillway:
+    type: application
+    platform: iOS
+    sources: [App]
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Spillway
+        UILaunchScreen: {}
+        CFBundleLocalizations: [en, ar]
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        CFBundleURLTypes:
+          - CFBundleURLName: app.spillway.ios
+            CFBundleURLSchemes: [spillway]
+        NSMicrophoneUsageDescription: Spillway records your voice so it can turn what you say into task slips. Audio stays on this device.
+        NSSpeechRecognitionUsageDescription: Spillway transcribes your dictation on this device.
+        NSCalendarsFullAccessUsageDescription: Spillway holds reminders while you are in a meeting and lets AI jobs read and add events you approve.
+        NSCalendarsWriteOnlyAccessUsageDescription: Spillway adds events you approve.
+        NSContactsUsageDescription: Spillway looks up a contact when an AI job drafts a message for you.
+        NSAlarmKitUsageDescription: Spillway rings an alarm for reminders you mark as alarms.
+        BGTaskSchedulerPermittedIdentifiers: [app.spillway.ios.refresh, app.spillway.ios.jobs]
+        UIBackgroundModes: [fetch, processing]
+    entitlements:
+      path: App/Spillway.entitlements
+      properties:
+        com.apple.security.application-groups: [group.app.spillway]
+        keychain-access-groups: ["$(AppIdentifierPrefix)app.spillway.ios"]
+        com.apple.developer.usernotifications.time-sensitive: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.spillway.ios
+    dependencies:
+      - package: SpillwayCore
+  SpillwayTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: app.spillway.ios.tests
+    dependencies:
+      - target: Spillway
+schemes:
+  Spillway:
+    build:
+      targets:
+        Spillway: all
+        SpillwayTests: [test]
+    test:
+      targets: [SpillwayTests]
