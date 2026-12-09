@@ -8,7 +8,7 @@ let package = Package(
     platforms: [.iOS(.v17), .macOS(.v14)],
     products: [.library(name: "SpillwayCore", targets: ["SpillwayCore"])],
     targets: [
-        .target(name: "SpillwayCore", swiftSettings: [.swiftLanguageMode(.v5)]),
+        .target(name: "SpillwayCore", resources: [.copy("Resources/decision-model-v1.json")], swiftSettings: [.swiftLanguageMode(.v5)]),
         .testTarget(name: "SpillwayCoreTests", dependencies: ["SpillwayCore"], swiftSettings: [.swiftLanguageMode(.v5)]),
     ]
 )
