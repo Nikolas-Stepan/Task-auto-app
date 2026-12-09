@@ -34,7 +34,8 @@ final class RuleBasedExtractorTests: XCTestCase {
     }
 
     func testGiftCardsKeepAmountAndAskForTheMerchant() async throws {
-        let gift = try XCTUnwrap(await tasks(example).last)
+        let all = await tasks(example)
+        let gift = try XCTUnwrap(all.last)
         let p = try XCTUnwrap(gift.purchase).value
         XCTAssertEqual(p.quantity, 2)
         XCTAssertEqual(p.unitPrice, Money(amountMinor: 2000, currency: "EUR"))

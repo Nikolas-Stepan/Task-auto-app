@@ -1,5 +1,6 @@
 import XCTest
-import SpillwayNative
+import SpillwayLlama
+import SpillwayWhisper
 
 /// Port of NativeBridgeTest.kt. Model files are produced or downloaded by CI and passed in through
 /// TEST_RUNNER_ environment variables; without them the model tests skip (the link check still runs).

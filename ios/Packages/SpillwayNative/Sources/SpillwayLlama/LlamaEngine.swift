@@ -1,5 +1,7 @@
 import Foundation
-import llama
+// Implementation-only: llama and whisper each ship their own copy of the ggml headers, and a module that
+// sees both fails to compile. Nothing from the C API appears in the public interface.
+@_implementationOnly import llama
 
 public struct NativeEngineError: Error, CustomStringConvertible {
     public let description: String

@@ -1,5 +1,12 @@
 import Foundation
-import whisper
+// Implementation-only: llama and whisper each ship their own copy of the ggml headers, and a module that
+// sees both fails to compile. Nothing from the C API appears in the public interface.
+@_implementationOnly import whisper
+
+public struct WhisperEngineError: Error, CustomStringConvertible {
+    public let description: String
+    public init(_ message: String) { description = message }
+}
 
 /// One loaded Whisper model. Calls are synchronous and must come from one thread at a time.
 /// API usage follows examples/whisper.swiftui at whisper.cpp b5907.
@@ -13,7 +20,7 @@ public final class WhisperEngine {
         #else
         params.flash_attn = true
         #endif
-        guard let context = whisper_init_from_file_with_params(path, params) else { throw NativeEngineError("Could not load the speech model file") }
+        guard let context = whisper_init_from_file_with_params(path, params) else { throw WhisperEngineError("Could not load the speech model file") }
         self.context = context
     }
 
@@ -34,7 +41,7 @@ public final class WhisperEngine {
         params.initial_prompt = UnsafePointer(hint)
         params.n_threads = Int32(threads ?? max(2, min(4, ProcessInfo.processInfo.processorCount / 2)))
         let status = samples.withUnsafeBufferPointer { whisper_full(context, params, $0.baseAddress, Int32($0.count)) }
-        guard status == 0 else { throw NativeEngineError("Transcription failed") }
+        guard status == 0 else { throw WhisperEngineError("Transcription failed") }
         var text = ""
         for i in 0..<whisper_full_n_segments(context) { text += String(cString: whisper_full_get_segment_text(context, i)) }
         let id = whisper_full_lang_id(context)
