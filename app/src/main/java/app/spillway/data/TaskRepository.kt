@@ -195,6 +195,21 @@ class TaskRepository(
         onChanged()
     }
 
+    /** Takes back everything one dictation filed (the widget's Undo). Returns how many slips were withdrawn. */
+    suspend fun withdrawCapture(captureId: String): Int = mutex.withLock {
+        val now = clock()
+        val n = db.withTransaction {
+            val tasks = dao.allTasks().filter { it.captureId == captureId && !it.archived }.map(::task)
+            for (t in tasks) {
+                dao.upsertTask(entity(t.copy(archived = true)))
+                dao.occurrencesFor(t.id).map(::occ).filter { !it.status.isTerminal }.forEach { persist(engine().cancel(it, now)) }
+            }
+            tasks.size
+        }
+        onChanged()
+        n
+    }
+
     // ------------------------------------------------------------------ actions
 
     /**

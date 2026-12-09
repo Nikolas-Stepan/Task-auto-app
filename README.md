@@ -23,7 +23,7 @@ Schedule, Dispatch and Archive. See [docs/DESIGN.md](docs/DESIGN.md) and the ren
 ## What it does
 
 **Capture**
-- One big button in the app, or the Quick capture widget. Start, stop or cancel recording.
+- One big button in the app, or the capture widget (records and files without opening the app). Start, stop or cancel recording.
 - Whisper (whisper.cpp) transcribes on the device. Without a Whisper model, Android's on-device recogniser can be
   used (labelled), or you can just type.
 - You can edit the transcript. The original is kept with the tasks.
@@ -54,8 +54,12 @@ Schedule, Dispatch and Archive. See [docs/DESIGN.md](docs/DESIGN.md) and the ren
 - Notifications are grouped, with four actions: Done / Later / Skip ahead / Start now, and the slip's reference
   number. Tapping one opens the slip.
 
-**Widgets**: Capture key · Next slip (Done / Later) · Desk count with upcoming slips. All are buttons; there
-are no fake swipes.
+**Widgets** (all work without opening the app; all are buttons, no fake swipes):
+- **Capture**: tap the key, speak your list, tap again. It is transcribed and split on the phone and the slips
+  are filed straight onto the desk (marked "filed from the widget without review"); the widget lists what was
+  filed, with **Undo**. Needs the microphone permission granted once in the app; until then the key opens the app.
+- **Next slip**: Done / Later / Skip / Start, and › to page through everything waiting.
+- **Desk**: today's slips, each with a tick box (Done) and a clock (Later); tapping a slip opens it.
 
 **AI jobs** ([docs/AGENT.md](docs/AGENT.md))
 - Anthropic (Claude), OpenAI, xAI or any OpenAI-compatible endpoint, with **your API key** stored in the Android

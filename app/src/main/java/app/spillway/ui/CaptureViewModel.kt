@@ -5,7 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.spillway.SpillwayApp
 import app.spillway.audio.AudioCapture
-import app.spillway.audio.SystemRecognizer
+import app.spillway.audio.ContinuousDictation
 import app.spillway.core.capture.CapturePipeline
 import app.spillway.core.capture.CaptureOutcome
 import app.spillway.core.capture.Stage
@@ -16,7 +16,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
@@ -43,7 +42,7 @@ data class CaptureUi(
 class CaptureViewModel(app: Application) : AndroidViewModel(app) {
     private val graph = SpillwayApp.graph(app)
     val audio = AudioCapture(app)
-    private val recognizer = SystemRecognizer(app)
+    private val dictation = ContinuousDictation(app)
     private val _ui = MutableStateFlow(CaptureUi())
     val ui: StateFlow<CaptureUi> = _ui
     private var work: Job? = null
@@ -53,7 +52,7 @@ class CaptureViewModel(app: Application) : AndroidViewModel(app) {
 
     fun speechEngineReady(): Boolean = graph.settings.current.activeSpeechModelId?.let { id -> graph.models.spec(id)?.let { graph.models.downloader.installed(it) } } != null
 
-    fun systemRecognizerAvailable() = graph.settings.current.allowSystemRecognizer && recognizer.isAvailable()
+    fun systemRecognizerAvailable() = graph.settings.current.allowSystemRecognizer && dictation.isAvailable()
 
     /** Starts recording with Whisper if installed, else Android's on-device recogniser if allowed. */
     fun startRecording(): Boolean {
@@ -65,8 +64,9 @@ class CaptureViewModel(app: Application) : AndroidViewModel(app) {
             ok
         } else if (systemRecognizerAvailable()) {
             _ui.update { it.copy(phase = CapturePhase.RECORDING, usingSystemRecognizer = true, partial = "", message = null) }
-            heard.clear(); stopRequested = false
-            listen()
+            dictation.start(graph.settings.current.speechLanguage,
+                onPartial = { p -> _ui.update { it.copy(partial = p) } },
+                onDone = { text, error -> finishSystemRecognition(text, error) })
             true
         } else {
             _ui.update { it.copy(phase = CapturePhase.EDITING, message = "No speech model installed yet – type your thoughts, or download one in Models.") }
@@ -74,43 +74,7 @@ class CaptureViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /*
-     * Android's recogniser ends a session at the first pause. While the user hasn't pressed Stop, each
-     * finished piece is kept and listening restarts, so a long list isn't cut off after the first items.
-     * Pieces are joined as sentences, which also gives the task splitter clear boundaries.
-     */
-    private val heard = mutableListOf<String>()
-    private var stopRequested = false
-
-    private fun joined(extra: String = ""): String =
-        (heard + extra.trim()).filter { it.isNotBlank() }.joinToString(" ") { p -> p.trim().let { if (it.last() in ".!?") it else "$it." } }
-
-    private fun listen() {
-        recognizer.start(graph.settings.current.speechLanguage) { ev ->
-            when (ev) {
-                is SystemRecognizer.Event.Partial -> _ui.update { it.copy(partial = (heard + ev.text).joinToString(" ")) }
-                is SystemRecognizer.Event.Final -> {
-                    if (ev.text.isNotBlank()) heard += ev.text.trim()
-                    if (stopRequested) finishSystemRecognition(null) else relisten()
-                }
-                is SystemRecognizer.Event.Error -> when {
-                    ev.silence && !stopRequested -> relisten()          // a pause: keep listening
-                    ev.silence -> finishSystemRecognition(null)
-                    else -> finishSystemRecognition(ev.message)
-                }
-            }
-        }
-    }
-
-    /** Restarts outside the recogniser's own callback (it is destroyed and recreated). */
-    private fun relisten() = viewModelScope.launch {
-        if (_ui.value.phase != CapturePhase.RECORDING) return@launch
-        if (stopRequested) finishSystemRecognition(null) else listen()
-    }
-
-    private fun finishSystemRecognition(message: String?) {
-        recognizer.stop()
-        val text = joined()
+    private fun finishSystemRecognition(text: String, message: String?) {
         _ui.update {
             it.copy(phase = CapturePhase.EDITING, originalTranscript = text, transcript = text, partial = "",
                 sttEngine = if (text.isNotBlank()) "Android on-device speech recognition" else null,
@@ -119,15 +83,7 @@ class CaptureViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun stopRecording() {
-        if (_ui.value.usingSystemRecognizer) {
-            stopRequested = true; recognizer.finish()
-            // If Stop lands between two listening sessions no final result comes; don't hang on "recording".
-            viewModelScope.launch {
-                delay(2500)
-                if (_ui.value.phase == CapturePhase.RECORDING && _ui.value.usingSystemRecognizer) finishSystemRecognition(null)
-            }
-            return
-        }
+        if (_ui.value.usingSystemRecognizer) { dictation.finish(); return }
         val pcm = audio.stop()
         if (pcm.size < 16_000 / 2) { _ui.update { it.copy(phase = CapturePhase.EDITING, message = "That was very short – nothing to transcribe.") }; return }
         _ui.update { it.copy(phase = CapturePhase.TRANSCRIBING) }
@@ -146,8 +102,7 @@ class CaptureViewModel(app: Application) : AndroidViewModel(app) {
     fun cancel() {
         work?.cancel()
         if (audio.isRecording) audio.cancel()
-        stopRequested = true; heard.clear()
-        recognizer.stop()
+        dictation.cancel()
         _ui.update { if (it.phase == CapturePhase.RECORDING || it.phase == CapturePhase.TRANSCRIBING) it.copy(phase = CapturePhase.IDLE) else it }
     }
 

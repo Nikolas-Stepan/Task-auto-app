@@ -1,16 +1,35 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Capture widget: one key, the dictation entry point. -->
+<!--
+  Capture widget. The key records right here (tap to start, tap to stop); the slips are filed on the
+  phone and listed below with Undo. Taller sizes show the filed titles.
+-->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent"
-    android:background="@drawable/widget_bg" android:gravity="center_vertical" android:orientation="horizontal" android:padding="12dp"
-    android:contentDescription="@string/capture_desc">
-    <ImageView android:layout_width="48dp" android:layout_height="48dp" android:background="@drawable/widget_capture_key"
-        android:padding="12dp" android:src="@drawable/ic_mic" android:importantForAccessibility="no" />
-    <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="12dp" android:orientation="vertical">
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/capture"
-            android:fontFamily="@font/space_grotesk_bold" android:textColor="@color/widget_text" android:textSize="17sp" />
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/capture_meta"
-            android:fontFamily="@font/plex_mono_medium" android:letterSpacing="0.08" android:textAllCaps="true"
-            android:textColor="@color/widget_muted" android:textSize="11sp" />
+    android:background="@drawable/widget_bg" android:orientation="vertical" android:padding="12dp">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
+        <ImageView android:id="@+id/cap_key" android:layout_width="48dp" android:layout_height="48dp" android:background="@drawable/widget_capture_key"
+            android:padding="12dp" android:src="@drawable/ic_mic" android:contentDescription="@string/capture_desc" />
+        <LinearLayout android:id="@+id/cap_text" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:layout_marginStart="12dp" android:orientation="vertical">
+            <TextView android:id="@+id/cap_title" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/capture"
+                android:maxLines="1" android:ellipsize="end"
+                android:fontFamily="@font/space_grotesk_bold" android:textColor="@color/widget_text" android:textSize="17sp" />
+            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal">
+                <Chronometer android:id="@+id/cap_clock" android:layout_width="wrap_content" android:layout_height="wrap_content" android:visibility="gone"
+                    android:layout_marginEnd="6dp" android:fontFamily="@font/plex_mono_medium" android:textColor="@color/exception" android:textSize="11sp" />
+                <TextView android:id="@+id/cap_meta" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/capture_meta"
+                    android:maxLines="1" android:ellipsize="end"
+                    android:fontFamily="@font/plex_mono_medium" android:letterSpacing="0.08" android:textAllCaps="true"
+                    android:textColor="@color/widget_muted" android:textSize="11sp" />
+            </LinearLayout>
+        </LinearLayout>
+        <TextView android:id="@+id/cap_side" android:layout_width="wrap_content" android:layout_height="48dp" android:minWidth="48dp"
+            android:gravity="center" android:paddingHorizontal="8dp" android:visibility="gone"
+            android:background="@drawable/widget_button_outline" android:fontFamily="@font/inter_semibold" android:textColor="@color/widget_text" android:textSize="14sp" />
+        <ImageView android:id="@+id/cap_dismiss" android:layout_width="40dp" android:layout_height="48dp" android:padding="10dp" android:visibility="gone"
+            android:src="@drawable/ic_close_small" android:contentDescription="@string/dismiss" />
     </LinearLayout>
+    <TextView android:id="@+id/cap_titles" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+        android:layout_marginTop="8dp" android:visibility="gone" android:ellipsize="end" android:lineSpacingExtra="4dp"
+        android:fontFamily="@font/inter_regular" android:textColor="@color/widget_text" android:textSize="14sp" />
 </LinearLayout>

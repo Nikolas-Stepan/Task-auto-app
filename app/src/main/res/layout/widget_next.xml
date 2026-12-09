@@ -1,17 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Next-slip widget: the next dispatch slip with a perforated stub holding Done and Later. -->
+<!-- Next-slip widget: the next slip, all four answers on the stub, and › to page through what's waiting. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent"
-    android:background="@drawable/widget_bg" android:orientation="vertical" android:padding="14dp">
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+    android:background="@drawable/widget_bg" android:orientation="vertical" android:padding="12dp">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
         <TextView android:id="@+id/next_label" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
             android:text="@string/next_label" android:fontFamily="@font/plex_mono_medium" android:letterSpacing="0.08" android:textAllCaps="true"
             android:textColor="@color/widget_muted" android:textSize="11sp" android:maxLines="1" />
         <TextView android:id="@+id/next_ref" android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:fontFamily="@font/plex_mono_regular" android:textColor="@color/widget_muted" android:textSize="11sp" android:maxLines="1" />
+        <ImageView android:id="@+id/next_page" android:layout_width="40dp" android:layout_height="40dp" android:padding="8dp"
+            android:src="@drawable/ic_chevron" android:contentDescription="@string/next_page" />
     </LinearLayout>
     <TextView android:id="@+id/next_title" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
-        android:layout_marginTop="4dp" android:ellipsize="end" android:maxLines="2" android:text="@string/nothing_due"
+        android:ellipsize="end" android:maxLines="2" android:text="@string/nothing_due"
         android:fontFamily="@font/space_grotesk_medium" android:textColor="@color/widget_text" android:textSize="18sp" />
     <TextView android:id="@+id/next_meta" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:maxLines="1" android:ellipsize="end" android:fontFamily="@font/plex_mono_regular" android:textColor="@color/widget_muted" android:textSize="12sp" />
@@ -19,12 +21,18 @@
         <ImageView android:layout_width="match_parent" android:layout_height="3dp" android:layout_marginVertical="8dp"
             android:src="@drawable/perforation" android:scaleType="fitXY" android:importantForAccessibility="no" />
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
-            <Button android:id="@+id/next_done" android:layout_width="0dp" android:layout_height="48dp" android:layout_weight="1"
-                android:background="@drawable/widget_button" android:text="@string/done" android:textAllCaps="false"
-                android:fontFamily="@font/inter_semibold" android:textColor="@color/widget_on_key" />
+            <Button android:id="@+id/next_done" android:layout_width="0dp" android:layout_height="48dp" android:layout_weight="1.2"
+                android:background="@drawable/widget_button" android:text="@string/done" android:textAllCaps="false" android:textSize="14sp"
+                android:fontFamily="@font/inter_semibold" android:textColor="@color/widget_on_key" android:minWidth="0dp" android:paddingHorizontal="4dp" />
             <Button android:id="@+id/next_later" android:layout_width="0dp" android:layout_height="48dp" android:layout_weight="1"
-                android:layout_marginStart="8dp" android:background="@drawable/widget_button_outline" android:text="@string/later" android:textAllCaps="false"
-                android:fontFamily="@font/inter_semibold" android:textColor="@color/widget_text" />
+                android:layout_marginStart="6dp" android:background="@drawable/widget_button_outline" android:text="@string/later" android:textAllCaps="false" android:textSize="14sp"
+                android:fontFamily="@font/inter_semibold" android:textColor="@color/widget_text" android:minWidth="0dp" android:paddingHorizontal="4dp" />
+            <Button android:id="@+id/next_skip" android:layout_width="0dp" android:layout_height="48dp" android:layout_weight="1"
+                android:layout_marginStart="6dp" android:background="@drawable/widget_button_outline" android:text="@string/skip_short" android:textAllCaps="false" android:textSize="14sp"
+                android:fontFamily="@font/inter_semibold" android:textColor="@color/widget_text" android:minWidth="0dp" android:paddingHorizontal="4dp" />
+            <Button android:id="@+id/next_now" android:layout_width="0dp" android:layout_height="48dp" android:layout_weight="1"
+                android:layout_marginStart="6dp" android:background="@drawable/widget_button_outline" android:text="@string/start_short" android:textAllCaps="false" android:textSize="14sp"
+                android:fontFamily="@font/inter_semibold" android:textColor="@color/widget_text" android:minWidth="0dp" android:paddingHorizontal="4dp" />
         </LinearLayout>
     </LinearLayout>
 </LinearLayout>

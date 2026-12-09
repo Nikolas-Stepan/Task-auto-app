@@ -139,3 +139,77 @@ class SystemRecognizer(private val context: Context) {
     fun finish() { recognizer?.stopListening() }
     fun stop() { recognizer?.destroy(); recognizer = null }
 }
+
+/**
+ * Android's recogniser ends a session at the first pause. This keeps it listening – restarting after
+ * each pause – until [finish] is called, then delivers everything heard once, joined as sentences
+ * (which also gives the task splitter clear boundaries). All calls on the main thread.
+ */
+class ContinuousDictation(context: Context) {
+    private val recognizer = SystemRecognizer(context)
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+    private val heard = mutableListOf<String>()
+    private var stopRequested = false
+    private var active = false
+    private var language: String? = null
+    private var onPartial: (String) -> Unit = {}
+    private var onDone: (text: String, error: String?) -> Unit = { _, _ -> }
+    private val giveUp = Runnable { complete(null) }
+
+    fun isAvailable() = recognizer.isAvailable()
+    val isActive get() = active
+
+    fun start(language: String?, onPartial: (String) -> Unit, onDone: (text: String, error: String?) -> Unit) {
+        cancel()
+        this.language = language; this.onPartial = onPartial; this.onDone = onDone
+        heard.clear(); stopRequested = false; active = true
+        listen()
+    }
+
+    /** Stop listening and deliver what was heard. */
+    fun finish() {
+        if (!active) return
+        stopRequested = true
+        recognizer.finish()
+        // If Stop lands between two listening sessions no final result comes: don't hang.
+        main.postDelayed(giveUp, 2500)
+    }
+
+    /** Stop and discard. */
+    fun cancel() {
+        active = false; stopRequested = true; heard.clear()
+        main.removeCallbacks(giveUp)
+        recognizer.stop()
+    }
+
+    private fun listen() {
+        recognizer.start(language) { ev ->
+            if (!active) return@start
+            when (ev) {
+                is SystemRecognizer.Event.Partial -> onPartial((heard + ev.text).joinToString(" "))
+                is SystemRecognizer.Event.Final -> {
+                    if (ev.text.isNotBlank()) heard += ev.text.trim()
+                    if (stopRequested) complete(null) else relisten()
+                }
+                is SystemRecognizer.Event.Error -> when {
+                    ev.silence && !stopRequested -> relisten()   // a pause: keep listening
+                    ev.silence -> complete(null)
+                    else -> complete(ev.message)
+                }
+            }
+        }
+    }
+
+    /** Restart outside the recogniser's own callback (it is destroyed and recreated). */
+    private fun relisten() = main.post { if (active) { if (stopRequested) complete(null) else listen() } }
+
+    private fun complete(error: String?) {
+        if (!active) return
+        active = false
+        main.removeCallbacks(giveUp)
+        recognizer.stop()
+        val text = heard.filter { it.isNotBlank() }.joinToString(" ") { p -> p.trim().let { if (it.last() in ".!?") it else "$it." } }
+        heard.clear()
+        onDone(text, error)
+    }
+}
