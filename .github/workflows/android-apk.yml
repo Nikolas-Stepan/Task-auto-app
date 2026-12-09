@@ -4,7 +4,9 @@
 #  - one standard Linux runner (the cheapest kind), never macOS/Windows/larger runners;
 #  - hard 45-minute cap per run; a newer push cancels a still-running older build;
 #  - runs only when app/build files change, or when started by hand;
-#  - the APK is kept for 7 days only (artifact storage also counts against the allowance).
+#  - the zipped artifact is kept for 7 days only (artifact storage counts against the allowance);
+#  - the APK is also attached, unzipped, to a single "Latest APK" release that is replaced on every build
+#    (release files are not billed), so it can be downloaded straight from a phone.
 name: Android APK
 
 on:
@@ -25,7 +27,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write   # needed only to replace the "Latest APK" release
 
 jobs:
   apk:
@@ -56,3 +58,13 @@ jobs:
           path: app/build/outputs/apk/debug/*.apk
           retention-days: 7
           if-no-files-found: error
+
+      - name: Publish to the "Latest APK" release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk spillway-debug.apk
+          gh release delete apk-latest --yes --cleanup-tag || true
+          gh release create apk-latest spillway-debug.apk --target "$GITHUB_SHA" --prerelease \
+            --title "Latest APK" \
+            --notes "Debug build of commit ${GITHUB_SHA::7}. Tap spillway-debug.apk below to download, then open it to install."
