@@ -95,7 +95,20 @@ data class ReminderPolicy(
     val provenance: Provenance = Provenance.DEFAULT,
     /** Only remind inside the user's waking hours (default). */
     val respectQuietHours: Boolean = true,
+    /** How this task's reminders interrupt; null = the user's default for its urgency. */
+    val alert: AlertStyle? = null,
 )
+
+/** How hard a reminder interrupts. */
+@Serializable
+enum class AlertStyle {
+    /** A normal notification, grouped and rate-limited. */
+    STANDARD,
+    /** A banner that drops over whatever is on screen, with sound, every time. */
+    POPUP,
+    /** Rings like an alarm clock and fills the screen (also over the lock screen) until answered. */
+    ALARM,
+}
 
 @Serializable
 enum class ReminderPreset(val defaultInterval: Duration) {

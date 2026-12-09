@@ -1,6 +1,8 @@
 package app.spillway.core.reminder
 
 import app.spillway.core.model.isRedelivered
+import app.spillway.core.model.AlertStyle
+import app.spillway.core.model.Urgency
 import app.spillway.core.model.Category
 import app.spillway.core.model.Deadline
 import app.spillway.core.model.EventType
@@ -283,5 +285,26 @@ class ReminderEngineTest {
         assertEquals(3, p.individual.size); assertEquals(3, p.summarised.size)
         assertEquals(false, p.audible)
         assertEquals(true, NotificationPlanner.plan(items, at(2025, 12, 10, 10, 0), at(2025, 12, 10, 9, 45), s).audible)
+    }
+
+    @Test
+    fun `alarm reminders are never capped or silenced and popups always alert`() {
+        val s = ReminderSettings()
+        fun item(minute: Int, t: Task) = DueItem(t, engine.createFirstOccurrence(t, at(2025, 12, 10, 9, minute), zone).occurrence, null)
+        val alarm = task().let { it.copy(reminder = it.reminder.copy(alert = AlertStyle.ALARM)) }
+        val urgent = task().copy(urgency = Sourced(Urgency.HIGH, Provenance.USER_EDITED))
+        val items = (1..5).map { item(it, task()) } + item(6, alarm) + item(7, urgent)
+        // Rang 5 minutes ago: ordinary reminders are silent this time.
+        val p = NotificationPlanner.plan(items, at(2025, 12, 10, 10, 0), at(2025, 12, 10, 9, 55), s)
+        assertEquals(listOf(alarm.id), p.alarms.map { it.task.id })
+        assertEquals(false, p.audible)
+        assertEquals(urgent.id, p.individual.first().task.id)          // urgent pop-up goes first
+        assertEquals(setOf(p.individual.first().occurrence.id), p.popups)
+        assertEquals(3, p.individual.size); assertEquals(3, p.summarised.size)
+        assertTrue(p.alerted)
+        // A task's own choice beats the urgency default.
+        val calm = urgent.copy(reminder = urgent.reminder.copy(alert = AlertStyle.STANDARD))
+        assertEquals(AlertStyle.STANDARD, s.alertFor(calm))
+        assertEquals(AlertStyle.ALARM, s.copy(alertStyle = AlertStyle.ALARM).alertFor(urgent))
     }
 }

@@ -80,6 +80,21 @@ This check is idempotent, and it runs on every alarm, app start and boot.
 - The in-app **"waiting for you" queue** lists everything that has been reminded and is still open, oldest first.
   You can work through it there instead of from notifications.
 
+### Alert styles
+
+Settings → Reminders → *How reminders get your attention* sets one style for ordinary tasks and one for urgent
+tasks (default: Notification / Pop-up). A task can override it in its reminder settings ("Alert").
+
+| Style | What happens |
+|---|---|
+| Notification | The behaviour above: grouped, capped at 3, sound at most every 10 minutes. |
+| Pop-up | High-importance channel, outside the group: it drops down as a banner over whatever is on screen, with sound, on **every** reminder, and the banner carries the four buttons. |
+| Alarm | Rings on the **alarm** volume and repeats until answered (or until the ring time, default 2 min, runs out; then it stays as a silent notice). With the phone locked or the screen off it opens a full-screen slip over the lock screen; while you are using the phone Android shows it as a banner that stays until you press a button. Alarms are never capped or rate-limited. |
+
+Limits: Do Not Disturb still applies unless Spillway is allowed in it. On Android 14+ the user can switch off
+full-screen alerts for an app (Settings shows the status and a shortcut); alarms then still ring as a banner.
+A swiped-away alarm stops ringing and comes back as a silent notice; it rings again at the next reminder.
+
 ## How it survives Android
 
 | Situation | What Spillway does |

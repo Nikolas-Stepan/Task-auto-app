@@ -32,6 +32,7 @@ import app.spillway.core.model.MissedPolicy
 import app.spillway.core.model.Provenance
 import app.spillway.core.model.Purchase
 import app.spillway.core.model.RecurrenceRule
+import app.spillway.core.model.AlertStyle
 import app.spillway.core.model.ReminderPolicy
 import app.spillway.core.model.ReminderPreset
 import app.spillway.core.model.Sourced
@@ -130,6 +131,10 @@ fun TaskFieldsEditor(f: TaskFields, onChange: (TaskFields) -> Unit, defaultPolic
         EditorRow("Reminders", f.reminder?.provenance ?: Provenance.DEFAULT) {
             Choice("Remind", policy.preset, ReminderPreset.entries.filter { it != ReminderPreset.CUSTOM }, { Format.interval(it.defaultInterval) }) { p ->
                 onChange(f.copy(reminder = policy.copy(preset = p, interval = p.defaultInterval, provenance = Provenance.USER_EDITED)))
+            }
+            // How hard it interrupts: null keeps the user's default for the task's urgency.
+            Choice("Alert", policy.alert, listOf(null) + AlertStyle.entries, { a -> a?.let(::alertLabel) ?: "Usual" }) { a ->
+                onChange(f.copy(reminder = policy.copy(alert = a, provenance = Provenance.USER_EDITED)))
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {

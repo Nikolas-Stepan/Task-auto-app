@@ -1,6 +1,9 @@
 package app.spillway.core.reminder
 
+import app.spillway.core.model.AlertStyle
 import app.spillway.core.model.DurationSerializer
+import app.spillway.core.model.Task
+import app.spillway.core.model.Urgency
 import app.spillway.core.model.ReminderPreset
 import app.spillway.core.time.WakingHours
 import kotlinx.serialization.Serializable
@@ -54,4 +57,14 @@ data class ReminderSettings(
     @Serializable(with = DurationSerializer::class) val batchWindow: Duration = Duration.ofMinutes(2),
     /** At most this many individual notifications; the rest are summarised. */
     val maxIndividualNotifications: Int = 3,
-)
+    /** How ordinary reminders interrupt. */
+    val alertStyle: AlertStyle = AlertStyle.STANDARD,
+    /** How reminders for high-urgency tasks interrupt. */
+    val urgentAlertStyle: AlertStyle = AlertStyle.POPUP,
+    /** An alarm rings for at most this long, then stays as a silent notice. */
+    @Serializable(with = DurationSerializer::class) val alarmRingFor: Duration = Duration.ofMinutes(2),
+) {
+    /** The task's own choice wins; otherwise the default for its urgency (never weaker than the ordinary style). */
+    fun alertFor(task: Task): AlertStyle = task.reminder.alert
+        ?: if (task.urgency.value == Urgency.HIGH) maxOf(alertStyle, urgentAlertStyle) else alertStyle
+}

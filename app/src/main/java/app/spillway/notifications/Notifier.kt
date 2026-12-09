@@ -8,17 +8,25 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
+import android.media.RingtoneManager
+import android.os.Build
 import android.widget.RemoteViews
 import app.spillway.R
 import app.spillway.core.agent.AgentJob
 import app.spillway.core.agent.JobState
 import app.spillway.core.agent.PendingInput
 import app.spillway.core.reminder.DueItem
+import app.spillway.core.model.Occurrence
+import app.spillway.core.model.Task
 import app.spillway.core.reminder.NotificationPlan
 import app.spillway.data.Format
 import app.spillway.design.components.refNumber
 import app.spillway.reminders.ActionReceiver
+import app.spillway.reminders.ReminderAlarmActivity
 import app.spillway.ui.MainActivity
+import app.spillway.core.model.isTerminal
+import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
 
@@ -28,6 +36,8 @@ class Notifier(private val context: Context) {
     companion object {
         const val CH_REMINDERS = "reminders"
         const val CH_REMINDERS_QUIET = "reminders_quiet"
+        const val CH_POPUP = "reminders_popup"
+        const val CH_ALARM = "reminders_alarm"
         const val CH_AI_ATTENTION = "ai_attention"
         const val CH_AI_PROGRESS = "ai_progress"
         const val CH_DOWNLOADS = "downloads"
@@ -36,6 +46,12 @@ class Notifier(private val context: Context) {
         const val EXTRA_OPEN_OCC = "open_occurrence"
         const val EXTRA_OPEN_JOB = "open_job"
         const val EXTRA_OPEN_QUEUE = "open_queue"
+
+        fun metaLine(task: Task, occ: Occurrence, dueAt: Instant?, now: Instant, zone: ZoneId): String = buildList {
+            dueAt?.let { add("Due " + Format.whenShort(it, now, zone)) }
+            task.recurrence?.let { add(Format.recurrence(it.value)) }
+            occ.firstReminderAt?.let { if (occ.reminderCount > 1) add("first reminder ${Format.since(it, now)} ago") }
+        }.joinToString(" · ").ifEmpty { "Whenever suits you" }
     }
 
     fun createChannels() {
@@ -45,6 +61,19 @@ class Notifier(private val context: Context) {
             },
             NotificationChannel(CH_REMINDERS_QUIET, "Redelivery notices (silent)", NotificationManager.IMPORTANCE_LOW).apply {
                 description = "Used when several reminders arrive close together, so your phone isn't buzzing constantly"
+            },
+            NotificationChannel(CH_POPUP, "Redelivery notices – pop-up", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "Drops down over whatever you're doing, with sound, every time"
+            },
+            NotificationChannel(CH_ALARM, "Redelivery notices – alarm", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "Rings like an alarm clock and fills the screen until you answer"
+                setSound(
+                    RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM) ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION),
+                    AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build(),
+                )
+                enableVibration(true)
+                vibrationPattern = longArrayOf(0, 600, 400, 600, 400, 600)
+                lockscreenVisibility = Notification.VISIBILITY_PRIVATE
             },
             NotificationChannel(CH_AI_ATTENTION, "Dispatch – needs you", NotificationManager.IMPORTANCE_DEFAULT).apply {
                 description = "Approvals, questions and confirmations for AI jobs"
@@ -69,17 +98,18 @@ class Notifier(private val context: Context) {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
-    private fun meta(item: DueItem, now: Instant, zone: ZoneId): String = buildList {
-        item.dueAt?.let { add("Due " + Format.whenShort(it, now, zone)) }
-        item.task.recurrence?.let { add(Format.recurrence(it.value)) }
-        item.occurrence.firstReminderAt?.let { if (item.occurrence.reminderCount > 1) add("first reminder ${Format.since(it, now)} ago") }
-    }.joinToString(" · ").ifEmpty { "Whenever suits you" }
+    private fun meta(item: DueItem, now: Instant, zone: ZoneId): String = metaLine(item.task, item.occurrence, item.dueAt, now, zone)
+
+    /** Whether alarm reminders may take over the screen (Android 14+ lets the user switch this off per app). */
+    fun canUseFullScreen(): Boolean = Build.VERSION.SDK_INT < 34 || nm.canUseFullScreenIntent()
 
     fun post(plan: NotificationPlan, now: Instant = Instant.now(), zone: ZoneId = ZoneId.systemDefault()) {
         if (!canPost()) return
-        val channel = if (plan.audible) CH_REMINDERS else CH_REMINDERS_QUIET
+        val quietChannel = if (plan.audible) CH_REMINDERS else CH_REMINDERS_QUIET
+        plan.alarms.forEach { alarm(it, now, zone) }
         for (item in plan.individual) {
             val occ = item.occurrence
+            val channel = if (occ.id in plan.popups) CH_POPUP else quietChannel
             val m = meta(item, now, zone)
             val big = RemoteViews(context.packageName, R.layout.notif_actions).apply {
                 setTextViewText(R.id.n_title, item.task.title)
@@ -98,23 +128,28 @@ class Notifier(private val context: Context) {
                 .setContentText(m)
                 .setStyle(Notification.DecoratedCustomViewStyle())
                 .setCustomBigContentView(big)
+                // A pop-up banner carries the four buttons too, so it can be answered without opening anything.
+                .apply { if (occ.id in plan.popups) setCustomHeadsUpContentView(big) }
                 // All four actions live in the expanded view (Android only displays three standard action buttons).
                 .setContentIntent(openIntent(occ.id.hashCode()) { putExtra(EXTRA_OPEN_OCC, occ.id) })
-                .setGroup(GROUP)
+                // Pop-ups stay out of the group so Android shows each one as its own banner.
+                .apply { if (occ.id !in plan.popups) setGroup(GROUP) }
                 .setCategory(Notification.CATEGORY_REMINDER)
                 .setVisibility(Notification.VISIBILITY_PRIVATE)
                 .setPublicVersion(Notification.Builder(context, channel).setSmallIcon(R.drawable.ic_notification).setContentTitle("Redelivery notice").build())
-                .setOnlyAlertOnce(true)
+                // A pop-up re-alerts on every reminder; the others make a sound once at most.
+                .setOnlyAlertOnce(occ.id !in plan.popups)
                 .setAutoCancel(true)
                 .build()
             nm.notify(occ.id, 0, n)
         }
-        val all = plan.individual + plan.summarised
+        val grouped = plan.individual.filter { it.occurrence.id !in plan.popups }
+        val all = grouped + plan.summarised
         if (all.isNotEmpty()) {
             val style = Notification.InboxStyle()
-            plan.individual.forEach { style.addLine(it.task.title) }
+            grouped.forEach { style.addLine(it.task.title) }
             if (plan.summarised.isNotEmpty()) style.setSummaryText("+${plan.summarised.size} more – open the desk")
-            val summary = Notification.Builder(context, channel)
+            val summary = Notification.Builder(context, quietChannel)
                 .setSmallIcon(R.drawable.ic_notification)
                 .setColor(context.getColor(R.color.notif_accent))
                 .setContentTitle("${all.size} slip${if (all.size == 1) "" else "s"} on your desk")
@@ -131,6 +166,57 @@ class Notifier(private val context: Context) {
     }
 
     fun cancelTask(occurrenceId: String) = nm.cancel(occurrenceId, 0)
+
+    private fun standardAction(occ: Occurrence, kind: String, label: String) =
+        Notification.Action.Builder(null, label, actionIntent(occ.id, occ.version, kind)).build()
+
+    /**
+     * Alarm style: rings on the alarm stream and repeats until answered (or [ReminderSettings.alarmRingFor]
+     * passes), and opens [ReminderAlarmActivity] full screen when the phone is locked or idle. While the
+     * phone is in use Android shows it as a banner that stays until one of its buttons is pressed.
+     */
+    private fun alarm(item: DueItem, now: Instant, zone: ZoneId) {
+        val occ = item.occurrence
+        val m = meta(item, now, zone)
+        val full = PendingIntent.getActivity(
+            context, ("alarm" + occ.id).hashCode(), ReminderAlarmActivity.intent(context, occ.id),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val ringFor = app.spillway.SpillwayApp.graph(context).settings.current.reminders.alarmRingFor
+        val n = Notification.Builder(context, CH_ALARM)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setColor(context.getColor(R.color.notif_accent))
+            .setSubText(noticeLine(occ.id, occ.reminderCount))
+            .setContentTitle(item.task.title)
+            .setContentText(m)
+            .setCategory(Notification.CATEGORY_ALARM)
+            .setFullScreenIntent(full, true)
+            .setContentIntent(full)
+            .addAction(standardAction(occ, ActionReceiver.DONE, "Done"))
+            .addAction(standardAction(occ, ActionReceiver.LATER, "Later"))
+            .addAction(standardAction(occ, ActionReceiver.NOW, "Start now"))
+            .setDeleteIntent(actionIntent(occ.id, occ.version, ActionReceiver.SILENCE))
+            .setTimeoutAfter(ringFor.toMillis())
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setPublicVersion(Notification.Builder(context, CH_ALARM).setSmallIcon(R.drawable.ic_notification).setContentTitle("Redelivery notice").build())
+            .setOngoing(true)
+            .build()
+        n.flags = n.flags or Notification.FLAG_INSISTENT
+        nm.notify(occ.id, 0, n)
+    }
+
+    /**
+     * Stops an alarm ringing but keeps the slip in the shade as an ordinary, silent notice
+     * (after the ring time runs out, or when the alarm is swiped away or opened).
+     */
+    fun silence(occurrenceId: String) {
+        val graph = app.spillway.SpillwayApp.graph(context)
+        graph.scope.launch {
+            val item = graph.tasks.item(occurrenceId) ?: return@launch
+            if (item.occurrence.status.isTerminal) { cancelTask(occurrenceId); return@launch }
+            post(NotificationPlan(listOf(DueItem(item.task, item.occurrence, item.dueAt)), emptyList(), audible = false))
+        }
+    }
 
     /** "D-4F2A-91 · 2nd notice" – the slip's reference, shared with the app and widgets. */
     private fun noticeLine(occId: String, count: Int): String {

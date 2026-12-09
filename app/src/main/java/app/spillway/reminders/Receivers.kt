@@ -45,12 +45,15 @@ class ActionReceiver : BroadcastReceiver() {
         const val EXTRA_VERSION = "version"
         const val EXTRA_KIND = "kind"
         const val NOW = "now"; const val LATER = "later"; const val SKIP = "skip"; const val DONE = "done"
+        /** An alarm reminder timed out or was swiped away: stop ringing, keep the slip as a silent notice. */
+        const val SILENCE = "silence"
     }
 
     override fun onReceive(context: Context, intent: Intent) = async {
         val g = SpillwayApp.graph(context)
         val occ = intent.getStringExtra(EXTRA_OCC) ?: return@async
         val version = intent.getLongExtra(EXTRA_VERSION, -1).takeIf { it >= 0 }
+        if (intent.getStringExtra(EXTRA_KIND) == SILENCE) { g.notifier.silence(occ); return@async }
         val action = when (intent.getStringExtra(EXTRA_KIND)) {
             NOW -> TaskAction.Start
             LATER -> TaskAction.Later

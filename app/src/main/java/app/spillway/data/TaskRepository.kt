@@ -274,8 +274,8 @@ class TaskRepository(
             val last = settings.lastAudibleAt.takeIf { it > 0 }?.let(Instant::ofEpochMilli)
             NotificationPlanner.plan(due, now, last, settings.current.reminders)
         }
-        if (plan.audible) settings.lastAudibleAt = now.toEpochMilli()
-        if (plan.individual.isNotEmpty() || plan.summarised.isNotEmpty()) onChanged()
+        if (plan.alerted) settings.lastAudibleAt = now.toEpochMilli()
+        if (!plan.isEmpty) onChanged()
         plan
     }
 

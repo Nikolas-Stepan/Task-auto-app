@@ -1,5 +1,6 @@
 package app.spillway.core.reminder
 
+import app.spillway.core.model.AlertStyle
 import app.spillway.core.model.Occurrence
 import app.spillway.core.model.Task
 import app.spillway.core.model.Urgency
@@ -15,18 +16,32 @@ data class NotificationPlan(
     val summarised: List<DueItem>,
     /** Whether this batch may make a sound/vibration. */
     val audible: Boolean,
-)
+    /** Ring like an alarm and take over the screen until answered. Never capped or silenced. */
+    val alarms: List<DueItem> = emptyList(),
+    /** Occurrence ids in [individual] that drop down as a banner with sound, whatever [audible] says. */
+    val popups: Set<String> = emptySet(),
+) {
+    val isEmpty get() = individual.isEmpty() && summarised.isEmpty() && alarms.isEmpty()
+    /** Something in this batch made a sound. */
+    val alerted get() = audible || alarms.isNotEmpty() || popups.isNotEmpty()
+}
 
 /** Prevents notification floods: caps individual notifications and rate-limits audible alerts. */
 object NotificationPlanner {
     fun plan(items: List<DueItem>, now: Instant, lastAudibleAt: Instant?, settings: ReminderSettings): NotificationPlan {
-        val sorted = items.sortedWith(
-            compareByDescending<DueItem> { it.task.urgency.value == Urgency.HIGH }
+        val styles = items.associate { it.occurrence.id to settings.alertFor(it.task) }
+        val alarms = items.filter { styles[it.occurrence.id] == AlertStyle.ALARM }
+        val rest = items - alarms.toSet()
+        val sorted = rest.sortedWith(
+            compareByDescending<DueItem> { styles[it.occurrence.id] == AlertStyle.POPUP }
+                .thenByDescending { it.task.urgency.value == Urgency.HIGH }
                 .thenBy { it.dueAt ?: Instant.MAX }
                 .thenBy { it.occurrence.nextReminderAt ?: Instant.MAX },
         )
         val n = settings.maxIndividualNotifications.coerceAtLeast(1)
-        val audible = items.isNotEmpty() && (lastAudibleAt == null || !lastAudibleAt.plus(settings.minAudibleGap).isAfter(now))
-        return NotificationPlan(sorted.take(n), sorted.drop(n), audible)
+        val audible = rest.isNotEmpty() && (lastAudibleAt == null || !lastAudibleAt.plus(settings.minAudibleGap).isAfter(now))
+        val individual = sorted.take(n)
+        val popups = individual.filter { styles[it.occurrence.id] == AlertStyle.POPUP }.map { it.occurrence.id }.toSet()
+        return NotificationPlan(individual, sorted.drop(n), audible, alarms, popups)
     }
 }

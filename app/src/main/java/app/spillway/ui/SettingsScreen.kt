@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -40,6 +41,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
+import app.spillway.core.model.AlertStyle
 import app.spillway.core.model.ReminderPreset
 import app.spillway.core.reminder.SkipTarget
 import app.spillway.core.time.WakingHours
@@ -103,6 +105,16 @@ fun SettingsScreen(nav: NavController) {
                 }
             }
 
+            Text("How reminders get your attention", style = MaterialTheme.typography.labelLarge)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Choice("Ordinary tasks", s.reminders.alertStyle, AlertStyle.entries, ::alertLabel) { a -> updateReminders { it.copy(reminders = it.reminders.copy(alertStyle = a)) } }
+                Choice("Urgent tasks", s.reminders.urgentAlertStyle, AlertStyle.entries, ::alertLabel) { a -> updateReminders { it.copy(reminders = it.reminders.copy(urgentAlertStyle = a)) } }
+                Choice("Alarm rings for", s.reminders.alarmRingFor, listOf(1L, 2L, 5L, 10L).map(Duration::ofMinutes), { intervalLabel(it) }) { d ->
+                    updateReminders { it.copy(reminders = it.reminders.copy(alarmRingFor = d)) }
+                }
+            }
+            Note(alertExplainer)
+
             // ---------------------------------------------------------------- permissions & timing
             SectionTitle("Notifications and timing")
             key(resumed) {
@@ -119,6 +131,10 @@ fun SettingsScreen(nav: NavController) {
                 }
                 StatusRow("Battery", batteryOk, if (batteryOk) "Unrestricted." else "Optimised – usually fine. If reminders arrive late or not at all, set Spillway to Unrestricted.") {
                     open(context, Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                }
+                val fullOk = graph.notifier.canUseFullScreen()
+                StatusRow("Full-screen alarms", fullOk, if (fullOk) "Allowed – alarm reminders can fill the screen." else "Off – alarm reminders still ring, but only as a banner.") {
+                    if (Build.VERSION.SDK_INT >= 34) open(context, Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:" + context.packageName)))
                 }
                 StatusRow("Microphone", micOk, if (micOk) "Allowed" else "Asked the first time you record.") {
                     open(context, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName)))
@@ -165,6 +181,18 @@ fun SettingsScreen(nav: NavController) {
     if (pickStart) PickTime(s.reminders.wakingHours.start, onDismiss = { pickStart = false }, onPicked = { t -> setWaking(graph, t, null) })
     if (pickEnd) PickTime(s.reminders.wakingHours.end, onDismiss = { pickEnd = false }, onPicked = { t -> setWaking(graph, null, t) })
 }
+
+/** Shared with the task editor. */
+fun alertLabel(a: AlertStyle): String = when (a) {
+    AlertStyle.STANDARD -> "Notification"
+    AlertStyle.POPUP -> "Pop-up"
+    AlertStyle.ALARM -> "Alarm"
+}
+
+const val alertExplainer = "Notification: an ordinary notice, grouped and rate-limited. " +
+    "Pop-up: drops down over whatever you're doing, with sound and all four buttons, every time. " +
+    "Alarm: rings on the alarm volume and fills the screen (also when locked) until you answer; after the ring time it stays as a silent notice. " +
+    "A task can override this in its reminder settings. Do Not Disturb still applies unless you allow Spillway in it."
 
 private fun setWaking(graph: app.spillway.AppGraph, start: LocalTime?, end: LocalTime?) {
     val cur = graph.settings.current.reminders.wakingHours
