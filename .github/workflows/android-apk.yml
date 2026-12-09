@@ -2,24 +2,15 @@
 #
 # Cost guards – this repository is private, so runs use the account's included Actions allowance:
 #  - one standard Linux runner (the cheapest kind), never macOS/Windows/larger runners;
-#  - hard 45-minute cap per run; a newer push cancels a still-running older build;
-#  - runs only when app/build files change, or when started by hand;
-#  - the zipped artifact is kept for 7 days only (artifact storage counts against the allowance);
-#  - the APK is also attached, unzipped, to a single "Latest APK" release that is replaced on every build
-#    (release files are not billed), so it can be downloaded straight from a phone.
+#  - hard 45-minute cap per run; a newer run cancels a still-running older one;
+#  - runs only when started by hand (workflow_dispatch), never on push;
+#  - no zipped artifact is stored; the APK goes to a single "Latest APK" release that is replaced on every
+#    build (release files are not billed), so it can be downloaded straight from a phone.
 name: Android APK
 
 on:
-  push:
-    branches: [ccr-cf1e3a0e-oueiw8]
-    paths:
-      - "app/**"
-      - "core/**"
-      - "design/**"
-      - "*.gradle.kts"
-      - "gradle.properties"
-      - "gradle/**"
-      - ".github/workflows/android-apk.yml"
+  # Manual only: start it from the Actions tab ("Run workflow"), or ask Claude to start it.
+  # Pushes never build automatically, to save the included Actions allowance.
   workflow_dispatch:
 
 concurrency:
@@ -50,14 +41,6 @@ jobs:
         run: |
           ls -la app/build/outputs/apk/debug/
           unzip -l app/build/outputs/apk/debug/*.apk | grep -E "lib/.*\.so$|res/font/" || true
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: spillway-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
-          retention-days: 7
-          if-no-files-found: error
 
       - name: Publish to the "Latest APK" release
         env:
