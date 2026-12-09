@@ -44,6 +44,11 @@ jobs:
       - name: Build debug APK
         run: ./gradlew :app:assembleDebug --stacktrace --no-daemon
 
+      - name: List native libraries and size
+        run: |
+          ls -la app/build/outputs/apk/debug/
+          unzip -l app/build/outputs/apk/debug/*.apk | grep -E "lib/.*\.so$|res/font/" || true
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
