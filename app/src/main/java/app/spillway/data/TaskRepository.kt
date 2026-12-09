@@ -1,7 +1,16 @@
 package app.spillway.data
 
 import androidx.room.withTransaction
+import app.spillway.core.automation.FollowUps
+import app.spillway.core.automation.Merging
+import app.spillway.core.automation.RepeatDetector
+import app.spillway.core.automation.TextMatch
 import app.spillway.core.extract.DraftTask
+import app.spillway.core.model.CheckItem
+import app.spillway.core.model.Deadline
+import app.spillway.core.model.Frequency
+import app.spillway.core.model.PreparedDraft
+import app.spillway.core.model.RecurrenceRule
 import app.spillway.core.model.Category
 import app.spillway.core.model.EventType
 import app.spillway.core.model.Occurrence
@@ -46,10 +55,19 @@ sealed interface TaskAction {
     data class OverrideNext(val at: Instant) : TaskAction
     data class ChangeInterval(val policy: ReminderPolicy) : TaskAction
     /** Restores [previousJson] (the snapshot before an action) and removes an occurrence the action created. */
-    data class Undo(val previousJson: String, val createdOccurrenceId: String?, val label: String) : TaskAction
+    data class Undo(val previousJson: String, val createdOccurrenceId: String?, val label: String, val createdTaskId: String? = null) : TaskAction
 }
 
 data class ActResult(val message: String, val undo: TaskAction.Undo?, val occurrence: Occurrence)
+
+/** What filing a dictation did: new slips, slips it updated instead of duplicating, and repeat offers. */
+data class SaveSummary(
+    val created: List<Task>,
+    val merged: List<Task>,
+    val repeats: List<Pair<Task, RepeatDetector.Suggestion>>,
+) {
+    val all get() = created + merged
+}
 
 /**
  * All task state changes go through here: core [ReminderEngine] decides, this class persists atomically and
@@ -67,6 +85,8 @@ class TaskRepository(
     val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     /** Called after every committed change (set by the app graph: reschedule alarm, refresh widgets). */
     var onChanged: suspend () -> Unit = {}
+    /** When a calendar event is on right now: when it ends (set by the app graph; null = free or unknown). */
+    var busyUntil: suspend (Instant) -> Instant? = { null }
 
     fun engine() = ReminderEngine(settings.current.reminders)
     private fun views() = TaskViews(engine())
@@ -135,28 +155,161 @@ class TaskRepository(
      * Saves reviewed drafts. Task ids are the drafts' ids, so pressing Save twice (or a retry after process
      * death) upserts the same rows instead of creating duplicates.
      */
-    suspend fun saveCapture(capture: CaptureEntity, drafts: List<DraftTask>): List<Task> = mutex.withLock {
+    suspend fun saveCapture(capture: CaptureEntity, drafts: List<DraftTask>): List<Task> = saveCaptureDetailed(capture, drafts).all
+
+    suspend fun saveCaptureDetailed(capture: CaptureEntity, drafts: List<DraftTask>): SaveSummary = mutex.withLock {
         val now = clock(); val z = zone(); val engine = engine()
-        val saved = db.withTransaction {
+        val auto = settings.current.automation
+        val summary: SaveSummary = db.withTransaction {
             dao.upsertCapture(capture)
-            drafts.mapNotNull { d ->
-                if (dao.task(d.localId) != null) return@mapNotNull null // already saved
+            val all = dao.allTasks().map(::task)
+            // Open slips a new item could belong to (only ones with an active occurrence).
+            val open = if (!auto.mergeDuplicates) mutableListOf() else all.filter { t ->
+                !t.archived && dao.occurrencesFor(t.id).any { !occ(it).status.isTerminal }
+            }.toMutableList()
+            val created = mutableListOf<Task>(); val merged = mutableListOf<Task>()
+            for (d in drafts) {
+                if (dao.task(d.localId) != null) continue // already saved
+                val target = if (auto.mergeDuplicates) Merging.targetFor(d, open) else null
+                if (target != null) {
+                    val m = Merging.merge(target, d)
+                    dao.upsertTask(entity(m))
+                    retime(m, now, z, "Said again – added to this slip")
+                    open[open.indexOfFirst { it.id == m.id }] = m
+                    merged.removeAll { it.id == m.id }; merged += m
+                    continue
+                }
                 val task = Task(
                     id = d.localId, title = d.title.trim(), notes = d.notes,
                     category = d.category ?: Sourced(Category.OTHER, Provenance.DEFAULT),
                     urgency = d.urgency ?: Sourced(app.spillway.core.model.Urgency.NORMAL, Provenance.DEFAULT),
                     deadline = d.deadline, recurrence = d.recurrence, recurrenceUnspecified = d.recurrenceUnspecified,
-                    reminder = d.reminder ?: engine.defaultPolicy(d.deadline?.value, now, z),
+                    reminder = (d.reminder ?: engine.defaultPolicy(d.deadline?.value, now, z)).let { r -> d.alert?.let { r.copy(alert = it) } ?: r },
                     people = d.people, purchase = d.purchase, clarifications = d.clarifications,
-                    createdAt = now, captureId = capture.id,
+                    createdAt = now, captureId = capture.id, checklist = d.checklist,
                 )
                 dao.upsertTask(entity(task))
                 persist(engine.createFirstOccurrence(task, now, z))
-                task
+                created += task
+                if (auto.mergeDuplicates) open += task
+            }
+            val repeats = if (!auto.spotRepeats) emptyList() else {
+                val today = now.atZone(z).toLocalDate()
+                val history = all.map { it.title to it.createdAt.atZone(z).toLocalDate() }
+                val offered = settings.repeatOffered
+                created.filter { it.recurrence == null && it.checklist.isEmpty() && key(it.title) !in offered }
+                    .mapNotNull { t -> RepeatDetector.suggest(t.title, history, today)?.let { t to it } }
+            }
+            SaveSummary(created, merged, repeats)
+        }
+        if (summary.repeats.isNotEmpty()) settings.repeatOffered = settings.repeatOffered + summary.repeats.map { key(it.first.title) }
+        onChanged()
+        summary
+    }
+
+    private fun key(title: String) = TextMatch.tokens(title).sorted().joinToString(" ")
+
+    /** Re-times reminders after an edit, like [updateTask] does, with a history line. */
+    private suspend fun retime(task: Task, now: Instant, z: ZoneId, detail: String) {
+        val engine = engine()
+        for (oe in dao.occurrencesFor(task.id)) {
+            val o = occ(oe)
+            if (o.status.isTerminal) continue
+            val retimed = if (o.reminderCount == 0 && !o.nextReminderIsOverride && o.status == OccurrenceStatus.OPEN) {
+                o.copy(nextReminderAt = engine.firstReminderFor(task, o, now, z), version = o.version + 1)
+            } else o
+            persist(Transition(retimed, listOf(TaskEvent(UUID.randomUUID().toString(), task.id, o.id, EventType.EDITED, now, detail, retimed.nextReminderAt))))
+        }
+    }
+
+    /** Ticks a list item. Ticking the last one completes the slip. Returns a short message. */
+    suspend fun toggleCheck(taskId: String, index: Int): String? {
+        val (msg, completeOcc) = mutex.withLock {
+            val t = dao.task(taskId)?.let(::task) ?: return null
+            if (index !in t.checklist.indices) return null
+            val list = t.checklist.mapIndexed { i, c -> if (i == index) c.copy(done = !c.done) else c }
+            dao.upsertTask(entity(t.copy(checklist = list)))
+            val last = if (list.all { it.done }) dao.occurrencesFor(taskId).map(::occ).firstOrNull { !it.status.isTerminal } else null
+            "${list.count { it.done }} of ${list.size} ticked" to last
+        }
+        if (completeOcc != null) return act(completeOcc.id, TaskAction.Done)?.let { "All ticked – done" } ?: msg
+        onChanged()
+        return msg
+    }
+
+    /** Turns a one-off slip into a repeating one (from the "you add this every week" offer). */
+    suspend fun makeRecurring(taskId: String, frequency: Frequency, interval: Int) = mutex.withLock {
+        val now = clock(); val z = zone()
+        db.withTransaction {
+            val t = dao.task(taskId)?.let(::task) ?: return@withTransaction
+            val today = now.atZone(z).toLocalDate()
+            val rule = RecurrenceRule(frequency, interval, startDate = today, time = t.deadline?.value?.time)
+            val nt = t.copy(recurrence = Sourced(rule, Provenance.USER_EDITED), recurrenceUnspecified = false)
+            dao.upsertTask(entity(nt))
+            dao.occurrencesFor(taskId).map(::occ).filter { !it.status.isTerminal && it.occurrenceDate == null }.forEach { o ->
+                persist(Transition(o.copy(occurrenceDate = today, version = o.version + 1),
+                    listOf(TaskEvent(UUID.randomUUID().toString(), taskId, o.id, EventType.EDITED, now, "Now repeats ${ruleLabel(rule)}"))))
             }
         }
         onChanged()
-        saved
+    }
+
+    private fun ruleLabel(rule: RecurrenceRule) = app.spillway.core.reminder.RecurrenceCalculator.describe(rule).lowercase()
+
+    /** Stores a message the on-device AI prepared for this slip. */
+    suspend fun setPreparedDraft(taskId: String, draft: PreparedDraft?) = mutex.withLock {
+        val t = dao.task(taskId)?.let(::task) ?: return@withLock
+        dao.upsertTask(entity(t.copy(preparedDraft = draft)))
+        onChanged()
+    }
+
+    /** End of day: everything still waiting for today moves its next reminder to tomorrow morning. */
+    suspend fun carryOverToTomorrow(): List<String> = mutex.withLock {
+        val now = clock(); val z = zone(); val engine = engine()
+        val waking = settings.current.reminders.wakingHours
+        val tomorrow = waking.startOn(now.atZone(z).toLocalDate().plusDays(1), z)
+        val moved: List<String> = db.withTransaction {
+            val tasks = dao.allTasks().associate { it.id to task(it) }
+            dao.active().map(::occ).filter { o ->
+                val t = tasks[o.taskId] ?: return@filter false
+                o.status == OccurrenceStatus.OPEN && o.assignee == app.spillway.core.model.Assignee.USER &&
+                    !t.archived && t.reminder.respectQuietHours && t.reminder.alert != app.spillway.core.model.AlertStyle.ALARM &&
+                    o.nextReminderAt?.isBefore(tomorrow) == true
+            }.map { o ->
+                persist(engine.carryToTomorrow(o, now, z))
+                tasks.getValue(o.taskId).title
+            }
+        }
+        if (moved.isNotEmpty()) onChanged()
+        moved
+    }
+
+    /** Everything needed to rebuild the desk: task/occurrence/event JSON as stored, plus the transcripts. */
+    data class BackupRows(val tasks: List<String>, val occurrences: List<String>, val events: List<String>, val captures: List<CaptureEntity>)
+
+    suspend fun exportRows(): BackupRows = mutex.withLock {
+        BackupRows(dao.allTasks().map { it.json }, dao.allOccurrences().map { it.json }, dao.allEvents().map { it.json }, dao.allCaptures())
+    }
+
+    /** Restores a backup on top of what is here (same ids are replaced, nothing is deleted). Returns the task count. */
+    suspend fun importRows(rows: BackupRows): Int = mutex.withLock {
+        val n: Int = db.withTransaction {
+            rows.captures.forEach { dao.upsertCapture(it) }
+            val tasks = rows.tasks.map { json.decodeFromString(Task.serializer(), it) }
+            tasks.forEach { dao.upsertTask(entity(it)) }
+            rows.occurrences.map { json.decodeFromString(Occurrence.serializer(), it) }.forEach { dao.upsertOccurrence(entity(it)) }
+            dao.insertEvents(entities(rows.events.map { json.decodeFromString(TaskEvent.serializer(), it) }))
+            tasks.size
+        }
+        onChanged()
+        n
+    }
+
+    /** Counts for the Sunday review. */
+    suspend fun weekCounts(since: Instant): Pair<Int, Int> {
+        val done = dao.eventsSince(since.toEpochMilli()).count { it.type == EventType.COMPLETED.name }
+        val added = dao.allTasks().count { it.createdAt >= since.toEpochMilli() && !it.archived }
+        return done to added
     }
 
     /** Manual task (no capture). */
@@ -241,13 +394,36 @@ class TaskRepository(
                 return@withTransaction null
             }
             persist(tr)
-            val label = describe(action, tr, z)
+            if (action is TaskAction.Undo) action.createdTaskId?.let { withdraw(it, now) }
+            var label = describe(action, tr, z)
+            // "Ask Peter for the invoice" done → check back in a few days.
+            val follow = if (action == TaskAction.Done && settings.current.automation.followUps) FollowUps.forCompleted(t) else null
+            val followTask = follow?.let { f ->
+                val date = now.atZone(z).toLocalDate().plusDays(f.after.toDays())
+                val deadline = Sourced(Deadline(date, phrase = "in ${f.after.toDays()} days"), Provenance.AI_SUGGESTED)
+                Task(
+                    id = UUID.randomUUID().toString(), title = f.title, category = Sourced(Category.MESSAGE, Provenance.AI_SUGGESTED),
+                    deadline = deadline, reminder = engine.defaultPolicy(deadline.value, now, z),
+                    people = listOf(Sourced(f.person, Provenance.AI_SUGGESTED)), createdAt = now, followUpOf = t.id,
+                ).also { ft ->
+                    dao.upsertTask(entity(ft))
+                    persist(engine.createFirstOccurrence(ft, now, z))
+                    label += " · I'll check back with ${f.person} on ${Format.whenShort(engine.deadlineInstant(deadline.value, z).minusSeconds(1), now, z)}"
+                }
+            }
             val undo = if (action is TaskAction.Undo || action is TaskAction.ChangeInterval) null
-            else TaskAction.Undo(before, tr.created?.id, label)
+            else TaskAction.Undo(before, tr.created?.id, label, followTask?.id)
             ActResult(label, undo, tr.occurrence)
         }
         if (result != null) onChanged()
         result
+    }
+
+    /** Archives a task created as a side effect (e.g. a follow-up) when the action that made it is undone. */
+    private suspend fun withdraw(taskId: String, now: Instant) {
+        val t = dao.task(taskId)?.let(::task) ?: return
+        dao.upsertTask(entity(t.copy(archived = true)))
+        dao.occurrencesFor(taskId).map(::occ).filter { !it.status.isTerminal }.forEach { persist(engine().cancel(it, now)) }
     }
 
     private fun describe(a: TaskAction, tr: Transition, z: ZoneId): String {
@@ -274,6 +450,10 @@ class TaskRepository(
      */
     suspend fun processDue(): NotificationPlan = mutex.withLock {
         val now = clock(); val z = zone(); val engine = engine()
+        val reminders = settings.current.reminders
+        // In a meeting? Hold ordinary reminders until it ends (alarms still ring).
+        val busy = if (settings.current.automation.calendarAware) runCatching { busyUntil(now) }.getOrNull()
+            ?.takeIf { it.isAfter(now) && it.isBefore(now.plus(Duration.ofHours(4))) } else null
         val plan = db.withTransaction {
             val tasks = dao.allTasks().associate { it.id to task(it) }
             for (oe in dao.active()) {
@@ -282,12 +462,21 @@ class TaskRepository(
             }
             val due = dao.due(now.toEpochMilli()).mapNotNull { oe ->
                 val t = tasks[oe.taskId] ?: return@mapNotNull null
-                val tr = engine.onReminderShown(t, occ(oe), now, z)
+                val o = occ(oe)
+                if (busy != null && reminders.alertFor(t, engine.dueInstant(t, o, z), now) != app.spillway.core.model.AlertStyle.ALARM) {
+                    persist(engine.holdUntil(o, busy, now, "Held during a calendar event"))
+                    return@mapNotNull null
+                }
+                val tr = engine.onReminderShown(t, o, now, z)
                 persist(tr)
                 DueItem(t, tr.occurrence, engine.dueInstant(t, tr.occurrence, z))
             }
             val last = settings.lastAudibleAt.takeIf { it > 0 }?.let(Instant::ofEpochMilli)
-            NotificationPlanner.plan(due, now, last, settings.current.reminders)
+            val p = NotificationPlanner.plan(due, now, last, reminders)
+            // The "you keep pushing this back" question is asked once per occurrence. Not a version bump:
+            // the notification being posted carries the current version for its buttons.
+            for (id in p.stuck) dao.occurrence(id)?.let(::occ)?.let { dao.upsertOccurrence(entity(it.copy(stuckPromptedAt = now))) }
+            p
         }
         if (plan.alerted) settings.lastAudibleAt = now.toEpochMilli()
         if (!plan.isEmpty) onChanged()

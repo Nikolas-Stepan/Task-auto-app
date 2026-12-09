@@ -202,6 +202,24 @@ class ReminderEngine(
         return Transition(updated, listOf(event(occ, EventType.SKIPPED_AHEAD, now, "Skip ahead$note", next)))
     }
 
+    /**
+     * Holds a due reminder until [until] (e.g. the end of a calendar event). Not the user's deferral:
+     * Later/Skip counts and the deadline are untouched.
+     */
+    fun holdUntil(occ: Occurrence, until: Instant, now: Instant, reason: String): Transition {
+        requireActive(occ)
+        val updated = occ.copy(nextReminderAt = until).bump()
+        return Transition(updated, listOf(event(occ, EventType.DEFERRED_BY_QUIET_HOURS, now, reason, until)))
+    }
+
+    /** End-of-day carry-over: the next reminder moves to tomorrow's first waking minute; the deadline stays. */
+    fun carryToTomorrow(occ: Occurrence, now: Instant, zone: ZoneId): Transition {
+        requireActive(occ)
+        val at = waking.startOn(now.atZone(zone).toLocalDate().plusDays(1), zone)
+        val updated = occ.copy(nextReminderAt = at, nextReminderIsOverride = false).bump()
+        return Transition(updated, listOf(event(occ, EventType.DEFERRED_BY_QUIET_HOURS, now, "Carried to tomorrow morning", at)))
+    }
+
     /** User picked an exact time for the next reminder. One-shot: the normal cadence resumes afterwards. */
     fun overrideNextReminder(occ: Occurrence, at: Instant, now: Instant): Transition {
         requireActive(occ)

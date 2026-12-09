@@ -20,6 +20,7 @@ import app.spillway.core.capture.ModelSlot
 import app.spillway.core.decision.DecisionModel
 import app.spillway.core.decision.LinearDecisionClassifier
 import app.spillway.core.extract.LlmExtractor
+import app.spillway.core.automation.MessageDrafter
 import app.spillway.core.extract.TaskExtractor
 import app.spillway.core.inference.SpeechToText
 import app.spillway.core.inference.jni.LlamaCppLlm
@@ -178,9 +179,13 @@ class ModelManager(private val context: Context, private val settings: SettingsS
         override suspend fun release() { loaded?.close(); loaded = null }
     }
 
+    /** One copy of the LLM in memory at a time: task splitting and message drafting take turns. */
+    private val llmGate = kotlinx.coroutines.sync.Mutex()
+
     val llmSlot = object : ModelSlot<TaskExtractor> {
         private var loaded: LlamaCppLlm? = null
         override suspend fun acquire(): Acquired<TaskExtractor> {
+            llmGate.lock()
             if (!settings.current.useLocalLlm) return Acquired.Unavailable("off", "turned off in Settings")
             val (spec, file) = installedFile(settings.current.activeLlmModelId)
                 ?: return Acquired.Unavailable("not installed", "Download Qwen3 in Models for better splitting")
@@ -196,7 +201,29 @@ class ModelManager(private val context: Context, private val settings: SettingsS
                 Acquired.Unavailable("failed to load", e.message ?: "")
             }
         }
-        override suspend fun release() { loaded?.close(); loaded = null }
+        override suspend fun release() { loaded?.close(); loaded = null; if (llmGate.isLocked) llmGate.unlock() }
+    }
+
+    /** The same on-device LLM, used only to prepare message drafts. Never a cloud or paid model. */
+    val draftSlot = object : ModelSlot<MessageDrafter> {
+        private var loaded: LlamaCppLlm? = null
+        override suspend fun acquire(): Acquired<MessageDrafter> {
+            llmGate.lock()
+            if (!settings.current.useLocalLlm) return Acquired.Unavailable("off", "turned off in Settings")
+            val (spec, file) = installedFile(settings.current.activeLlmModelId)
+                ?: return Acquired.Unavailable("not installed", "Download Qwen3 in Models")
+            unsupportedReason(spec)?.let { return Acquired.Unavailable("unsupported", it) }
+            return try {
+                val llm = LlamaCppLlm.load(file, spec.id, spec.displayName, contextTokens = 2048)
+                loaded = llm
+                Acquired.Ready(MessageDrafter(llm))
+            } catch (e: UnsupportedOperationException) {
+                Acquired.Unavailable("unsupported", e.message ?: "native library missing")
+            } catch (e: IOException) {
+                Acquired.Unavailable("failed to load", e.message ?: "")
+            }
+        }
+        override suspend fun release() { loaded?.close(); loaded = null; if (llmGate.isLocked) llmGate.unlock() }
     }
 
     val decisionSlot = object : ModelSlot<DecisionModel> {

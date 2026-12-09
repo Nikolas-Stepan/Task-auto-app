@@ -39,13 +39,15 @@ import app.spillway.design.Relay
 import app.spillway.design.components.RelayDestination
 import app.spillway.design.components.RelayNavBar
 import app.spillway.design.icons.RelayIcons
+import app.spillway.entry.ShareActivity
 import app.spillway.notifications.Notifier
 import app.spillway.widgets.WidgetUpdater
 import kotlinx.coroutines.flow.MutableStateFlow
 
 sealed interface Deeplink {
     data object Capture : Deeplink
-    data class Occurrence(val id: String) : Deeplink
+    data class Occurrence(val id: String, val intent: String? = null) : Deeplink
+    data class Shared(val text: String) : Deeplink
     data class Job(val id: String) : Deeplink
     data object Queue : Deeplink
 }
@@ -58,7 +60,7 @@ object Dest {
     const val ARCHIVE = "archive"
     val primary = setOf(DESK, SCHEDULE, DISPATCH, ARCHIVE)
     fun capture(auto: Boolean = true) = "capture?auto=$auto"
-    fun occurrence(id: String) = "occ/$id"
+    fun occurrence(id: String, intent: String? = null) = "occ/$id" + (intent?.let { "?intent=$it" } ?: "")
     fun job(id: String) = "job/$id"
 }
 
@@ -113,7 +115,12 @@ class MainActivity : ComponentActivity() {
         LaunchedEffect(link) {
             when (val l = link) {
                 Deeplink.Capture -> nav.navigate(Dest.capture(true))
-                is Deeplink.Occurrence -> nav.navigate(Dest.occurrence(l.id))
+                is Deeplink.Occurrence -> nav.navigate(Dest.occurrence(l.id, l.intent))
+                is Deeplink.Shared -> {
+                    // Shared words open in the capture screen for a look first; "Make slips" files them.
+                    captureVm.reset(); captureVm.editTranscript(l.text)
+                    nav.navigate(Dest.capture(false))
+                }
                 is Deeplink.Job -> nav.navigate(Dest.job(l.id))
                 Deeplink.Queue -> nav.goPrimary(Dest.DESK)
                 null -> Unit
@@ -155,7 +162,9 @@ class MainActivity : ComponentActivity() {
                     CaptureScreen(nav, captureVm, autoStart = it.arguments?.getBoolean("auto") == true)
                 }
                 composable("review") { ReviewScreen(nav, captureVm) }
-                composable("occ/{id}") { TaskDetailScreen(nav, occurrenceId = it.arguments?.getString("id")!!) }
+                composable("occ/{id}?intent={intent}", arguments = listOf(navArgument("intent") { type = NavType.StringType; nullable = true; defaultValue = null })) {
+                    TaskDetailScreen(nav, occurrenceId = it.arguments?.getString("id")!!, openIntent = it.arguments?.getString("intent"))
+                }
                 composable("job/{id}") { JobDetailScreen(nav, jobId = it.arguments?.getString("id")!!) }
                 composable("settings") { SettingsScreen(nav) }
                 composable("models") { ModelsScreen(nav) }
@@ -179,13 +188,16 @@ class MainActivity : ComponentActivity() {
         intent ?: return
         deeplink.value = when {
             intent.getBooleanExtra(WidgetUpdater.EXTRA_START_CAPTURE, false) -> Deeplink.Capture
-            intent.getStringExtra(Notifier.EXTRA_OPEN_OCC) != null -> Deeplink.Occurrence(intent.getStringExtra(Notifier.EXTRA_OPEN_OCC)!!)
+            intent.getStringExtra(ShareActivity.EXTRA_SHARED_TEXT) != null -> Deeplink.Shared(intent.getStringExtra(ShareActivity.EXTRA_SHARED_TEXT)!!)
+            intent.getStringExtra(Notifier.EXTRA_OPEN_OCC) != null -> Deeplink.Occurrence(intent.getStringExtra(Notifier.EXTRA_OPEN_OCC)!!, intent.getStringExtra(Notifier.EXTRA_OPEN_INTENT))
             intent.getStringExtra(Notifier.EXTRA_OPEN_JOB) != null -> Deeplink.Job(intent.getStringExtra(Notifier.EXTRA_OPEN_JOB)!!)
             intent.getBooleanExtra(Notifier.EXTRA_OPEN_QUEUE, false) -> Deeplink.Queue
             else -> null
         }
         intent.removeExtra(WidgetUpdater.EXTRA_START_CAPTURE)
         intent.removeExtra(Notifier.EXTRA_OPEN_OCC)
+        intent.removeExtra(Notifier.EXTRA_OPEN_INTENT)
+        intent.removeExtra(ShareActivity.EXTRA_SHARED_TEXT)
         intent.removeExtra(Notifier.EXTRA_OPEN_JOB)
         intent.removeExtra(Notifier.EXTRA_OPEN_QUEUE)
     }

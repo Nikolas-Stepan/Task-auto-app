@@ -95,6 +95,29 @@ Limits: Do Not Disturb still applies unless Spillway is allowed in it. On Androi
 full-screen alerts for an app (Settings shows the status and a shortcut); alarms then still ring as a banner.
 A swiped-away alarm stops ringing and comes back as a silent notice; it rings again at the next reminder.
 
+### Getting louder near the deadline
+
+With *Get louder as a deadline gets close* on (default), a task that has a **time** on its deadline (or a timed
+recurrence) and no alert style of its own escalates: Pop-up from 3 hours before, Alarm in the last hour, Pop-up
+again once overdue. Date-only deadlines don't escalate (there's no "last hour" to aim at). A style set on the
+task, or spoken while dictating ("set an alarm to…", "pop up…", "urgent"), always wins.
+
+### Held back: meetings and the evening sweep
+
+- **Calendar-aware** (needs calendar access): if a reminder comes due during a busy, timed event in the phone's
+  calendars, it waits until the event ends (up to 4 hours). All-day events, events marked *free* and events you
+  declined don't count. **Alarm-style reminders are never held.** Calendars are read on the phone only.
+- **Evening sweep** (30 minutes before your waking hours end): open reminders still due today move to tomorrow
+  morning. Only the *next reminder* moves; deadlines never do. One silent summary says what moved.
+
+Both show up in the slip's delivery record as "Held back" with the reason.
+
+### Stuck slips
+
+When a slip's Later + Skip-ahead count reaches the threshold (Settings → Reminders, default 5), the next notice
+asks once: **Split it** (opens the slip to dictate smaller steps), **Drop it**, or **Hand to AI** (opens the
+forward sheet; nothing starts without you). It is asked once per occurrence.
+
 ## How it survives Android
 
 | Situation | What Spillway does |

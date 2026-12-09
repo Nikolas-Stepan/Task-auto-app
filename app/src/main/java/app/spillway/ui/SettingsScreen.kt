@@ -46,6 +46,7 @@ import app.spillway.core.model.ReminderPreset
 import app.spillway.core.reminder.SkipTarget
 import app.spillway.core.time.WakingHours
 import app.spillway.data.AppSettings
+import app.spillway.data.AutomationSettings
 import app.spillway.data.Format
 import app.spillway.data.ThemeMode
 import kotlinx.coroutines.launch
@@ -72,6 +73,12 @@ fun SettingsScreen(nav: NavController) {
     fun updateReminders(f: (AppSettings) -> AppSettings) { graph.settings.update(f); graph.scope.launch { graph.tick() } }
 
     val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { resumed++ }
+    val calendarPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { resumed++ }
+    val uiScope = androidx.compose.runtime.rememberCoroutineScope()
+    var backupNote by remember { mutableStateOf("") }
+    var showCode by remember { mutableStateOf(false) }
+    var restoreUri by remember { mutableStateOf<Uri?>(null) }
+    val restorePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> restoreUri = uri }
     val smsPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         graph.settings.update { it.copy(smsSendingEnabled = ok) }
     }
@@ -114,6 +121,59 @@ fun SettingsScreen(nav: NavController) {
                 }
             }
             Note(alertExplainer)
+            ToggleRow("Get louder as a deadline gets close (pop-up 3 h before, alarm in the last hour)", s.reminders.escalateNearDeadline) { v ->
+                updateReminders { it.copy(reminders = it.reminders.copy(escalateNearDeadline = v)) }
+            }
+            Choice("Ask about a slip after it's pushed back", s.reminders.stuckAfter, listOf(3, 5, 8, 12), { "$it times" }) { n ->
+                updateReminders { it.copy(reminders = it.reminders.copy(stuckAfter = n)) }
+            }
+
+            // ---------------------------------------------------------------- automations
+            SectionTitle("Automations")
+            val auto = s.automation
+            fun setAuto(f: (AutomationSettings) -> AutomationSettings) {
+                graph.settings.update { it.copy(automation = f(it.automation)) }
+                graph.applyAutomationSettings()
+            }
+            ToggleRow("Morning briefing when your waking hours start", auto.morningBriefing) { v -> setAuto { it.copy(morningBriefing = v) } }
+            ToggleRow("Evening sweep: move today's unfinished reminders to tomorrow morning", auto.eveningCarryOver) { v -> setAuto { it.copy(eveningCarryOver = v) } }
+            ToggleRow("Weekly review on Sunday evening", auto.weeklyReview) { v -> setAuto { it.copy(weeklyReview = v) } }
+            ToggleRow("Add repeats of an open task to it instead of making a duplicate", auto.mergeDuplicates) { v -> setAuto { it.copy(mergeDuplicates = v) } }
+            ToggleRow("Gather “buy …” items into one shopping list per shop", auto.groupShopping) { v -> setAuto { it.copy(groupShopping = v) } }
+            ToggleRow("Offer to make things you keep adding repeat", auto.spotRepeats) { v -> setAuto { it.copy(spotRepeats = v) } }
+            ToggleRow("“Ask Peter for …”: check back 3 days after you mark it done", auto.followUps) { v -> setAuto { it.copy(followUps = v) } }
+            ToggleRow("Hold reminders while a calendar event is on (alarms still ring)", auto.calendarAware) { v ->
+                setAuto { it.copy(calendarAware = v) }
+                if (v && context.checkSelfPermission(Manifest.permission.READ_CALENDAR) != PackageManager.PERMISSION_GRANTED) calendarPermission.launch(Manifest.permission.READ_CALENDAR)
+            }
+            key(resumed) {
+                if (auto.calendarAware && context.checkSelfPermission(Manifest.permission.READ_CALENDAR) != PackageManager.PERMISSION_GRANTED) {
+                    StatusRow("Calendar", false, "Needs calendar access to see your meetings. Nothing is uploaded.") { calendarPermission.launch(Manifest.permission.READ_CALENDAR) }
+                }
+            }
+            ToggleRow("Prepare message drafts for “text/email …” tasks with the on-device AI", auto.prepareDrafts) { v -> setAuto { it.copy(prepareDrafts = v) } }
+            Note("Drafts are written on this phone only – never by a paid service – and are never sent: you open them in your own Messages or Email app. They need the on-device language model.")
+
+            // ---------------------------------------------------------------- backups
+            SectionTitle("Backups")
+            ToggleRow("Encrypted backup every day to Download/Spillway Backups", auto.dailyBackup) { v -> setAuto { it.copy(dailyBackup = v) } }
+            key(resumed, backupNote) {
+                Note(graph.backups.lastBackupAt?.let { "Last backup " + Format.whenShort(it, java.time.Instant.now(), java.time.ZoneId.systemDefault()) + ". The newest ${app.spillway.automation.Backups.KEEP} are kept." } ?: "No backup yet.")
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = {
+                    uiScope.launch {
+                        backupNote = runCatching { "Saved " + graph.backups.backupNow() }.getOrElse { "Backup failed: " + (it.message ?: "unknown error") }
+                    }
+                }) { Text("Back up now") }
+                OutlinedButton(onClick = { showCode = !showCode }) { Text(if (showCode) "Hide recovery code" else "Show recovery code") }
+                OutlinedButton(onClick = { restorePicker.launch(arrayOf("*/*")) }) { Text("Restore…") }
+            }
+            if (backupNote.isNotEmpty()) Note(backupNote)
+            if (showCode) {
+                Text(graph.backups.recoveryCode(), style = MaterialTheme.typography.titleMedium)
+                Note("Write this down somewhere safe. Backups can only be opened with it – on a new phone, or after reinstalling. Nobody, including us, can recover it.", attention = true)
+            }
 
             // ---------------------------------------------------------------- permissions & timing
             SectionTitle("Notifications and timing")
@@ -178,6 +238,31 @@ fun SettingsScreen(nav: NavController) {
         }
     }
 
+    restoreUri?.let { uri ->
+        var code by remember(uri) { mutableStateOf("") }
+        var busy by remember(uri) { mutableStateOf(false) }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { if (!busy) restoreUri = null },
+            title = { Text("Restore this backup?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Slips in the backup are added back; anything with the same id is replaced. Nothing here is deleted.")
+                    OutlinedTextField(code, { code = it }, label = { Text("Recovery code") }, singleLine = true)
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !busy && code.isNotBlank(), onClick = {
+                    busy = true
+                    uiScope.launch {
+                        backupNote = runCatching { "Restored ${graph.backups.restore(uri, code)} slips" }.getOrElse { it.message ?: "Couldn't restore that file" }
+                        graph.tick()
+                        restoreUri = null
+                    }
+                }) { Text(if (busy) "Restoring…" else "Restore") }
+            },
+            dismissButton = { TextButton(enabled = !busy, onClick = { restoreUri = null }) { Text("Cancel") } },
+        )
+    }
     if (pickStart) PickTime(s.reminders.wakingHours.start, onDismiss = { pickStart = false }, onPicked = { t -> setWaking(graph, t, null) })
     if (pickEnd) PickTime(s.reminders.wakingHours.end, onDismiss = { pickEnd = false }, onPicked = { t -> setWaking(graph, null, t) })
 }

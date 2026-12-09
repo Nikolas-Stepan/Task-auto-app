@@ -56,8 +56,13 @@ data class TaskFields(
     val clarifications: List<Clarification>,
 )
 
-fun DraftTask.fields() = TaskFields(title, notes, deadline, recurrence, recurrenceUnspecified, category, reminder, people, purchase, clarifications)
+fun DraftTask.fields() = TaskFields(
+    title, notes, deadline, recurrence, recurrenceUnspecified, category,
+    reminder?.let { r -> alert?.let { r.copy(alert = it) } ?: r }, // a spoken "set an alarm" shows in the editor
+    people, purchase, clarifications,
+)
 fun DraftTask.withFields(f: TaskFields) = copy(
+    alert = f.reminder?.alert ?: alert,
     title = f.title, notes = f.notes, deadline = f.deadline, recurrence = f.recurrence, recurrenceUnspecified = f.recurrenceUnspecified,
     category = f.category, reminder = f.reminder, people = f.people, purchase = f.purchase, clarifications = f.clarifications,
     needsClarification = f.clarifications.any { it.answer == null },

@@ -20,6 +20,8 @@ data class NotificationPlan(
     val alarms: List<DueItem> = emptyList(),
     /** Occurrence ids in [individual] that drop down as a banner with sound, whatever [audible] says. */
     val popups: Set<String> = emptySet(),
+    /** Occurrence ids pushed back so often that this notice asks whether to split, drop or hand them off (once). */
+    val stuck: Set<String> = emptySet(),
 ) {
     val isEmpty get() = individual.isEmpty() && summarised.isEmpty() && alarms.isEmpty()
     /** Something in this batch made a sound. */
@@ -29,7 +31,7 @@ data class NotificationPlan(
 /** Prevents notification floods: caps individual notifications and rate-limits audible alerts. */
 object NotificationPlanner {
     fun plan(items: List<DueItem>, now: Instant, lastAudibleAt: Instant?, settings: ReminderSettings): NotificationPlan {
-        val styles = items.associate { it.occurrence.id to settings.alertFor(it.task) }
+        val styles = items.associate { it.occurrence.id to settings.alertFor(it.task, it.dueAt, now) }
         val alarms = items.filter { styles[it.occurrence.id] == AlertStyle.ALARM }
         val rest = items - alarms.toSet()
         val sorted = rest.sortedWith(
@@ -42,6 +44,9 @@ object NotificationPlanner {
         val audible = rest.isNotEmpty() && (lastAudibleAt == null || !lastAudibleAt.plus(settings.minAudibleGap).isAfter(now))
         val individual = sorted.take(n)
         val popups = individual.filter { styles[it.occurrence.id] == AlertStyle.POPUP }.map { it.occurrence.id }.toSet()
-        return NotificationPlan(individual, sorted.drop(n), audible, alarms, popups)
+        val stuck = (individual + alarms).filter {
+            it.occurrence.stuckPromptedAt == null && it.occurrence.snoozeCount + it.occurrence.skipAheadCount >= settings.stuckAfter
+        }.map { it.occurrence.id }.toSet()
+        return NotificationPlan(individual, sorted.drop(n), audible, alarms, popups, stuck)
     }
 }

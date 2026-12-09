@@ -1,5 +1,6 @@
 package app.spillway.notifications
 
+import app.spillway.data.shownTitle
 import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
@@ -38,6 +39,8 @@ class Notifier(private val context: Context) {
         const val CH_REMINDERS_QUIET = "reminders_quiet"
         const val CH_POPUP = "reminders_popup"
         const val CH_ALARM = "reminders_alarm"
+        const val CH_SUMMARIES = "summaries"
+        const val CH_SUGGESTIONS = "suggestions"
         const val CH_AI_ATTENTION = "ai_attention"
         const val CH_AI_PROGRESS = "ai_progress"
         const val CH_DOWNLOADS = "downloads"
@@ -46,6 +49,9 @@ class Notifier(private val context: Context) {
         const val EXTRA_OPEN_OCC = "open_occurrence"
         const val EXTRA_OPEN_JOB = "open_job"
         const val EXTRA_OPEN_QUEUE = "open_queue"
+        /** With EXTRA_OPEN_OCC: what to show on arrival ("split", "delegate"). */
+        const val EXTRA_OPEN_INTENT = "open_intent"
+        const val ID_BRIEFING = 11; const val ID_CARRY = 12; const val ID_WEEKLY = 13; const val ID_BACKUP = 14
 
         fun metaLine(task: Task, occ: Occurrence, dueAt: Instant?, now: Instant, zone: ZoneId): String = buildList {
             dueAt?.let { add("Due " + Format.whenShort(it, now, zone)) }
@@ -74,6 +80,12 @@ class Notifier(private val context: Context) {
                 enableVibration(true)
                 vibrationPattern = longArrayOf(0, 600, 400, 600, 400, 600)
                 lockscreenVisibility = Notification.VISIBILITY_PRIVATE
+            },
+            NotificationChannel(CH_SUMMARIES, "Daily and weekly summaries", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "Morning briefing, evening carry-over and the Sunday review"
+            },
+            NotificationChannel(CH_SUGGESTIONS, "Suggestions", NotificationManager.IMPORTANCE_LOW).apply {
+                description = "Quiet offers, e.g. to make something you add every week repeat by itself"
             },
             NotificationChannel(CH_AI_ATTENTION, "Dispatch – needs you", NotificationManager.IMPORTANCE_DEFAULT).apply {
                 description = "Approvals, questions and confirmations for AI jobs"
@@ -110,9 +122,10 @@ class Notifier(private val context: Context) {
         for (item in plan.individual) {
             val occ = item.occurrence
             val channel = if (occ.id in plan.popups) CH_POPUP else quietChannel
+            if (occ.id in plan.stuck) { stuck(item, channel, plan.popups.contains(occ.id)); continue }
             val m = meta(item, now, zone)
             val big = RemoteViews(context.packageName, R.layout.notif_actions).apply {
-                setTextViewText(R.id.n_title, item.task.title)
+                setTextViewText(R.id.n_title, item.task.shownTitle)
                 setTextViewText(R.id.n_meta, m)
                 setTextViewText(R.id.n_ref, noticeLine(occ.id, occ.reminderCount))
                 setOnClickPendingIntent(R.id.n_now, actionIntent(occ.id, occ.version, ActionReceiver.NOW))
@@ -124,7 +137,7 @@ class Notifier(private val context: Context) {
                 .setSmallIcon(R.drawable.ic_notification)
                 .setColor(context.getColor(R.color.notif_accent))
                 .setSubText(noticeLine(occ.id, occ.reminderCount))
-                .setContentTitle(item.task.title)
+                .setContentTitle(item.task.shownTitle)
                 .setContentText(m)
                 .setStyle(Notification.DecoratedCustomViewStyle())
                 .setCustomBigContentView(big)
@@ -147,7 +160,7 @@ class Notifier(private val context: Context) {
         val all = grouped + plan.summarised
         if (all.isNotEmpty()) {
             val style = Notification.InboxStyle()
-            grouped.forEach { style.addLine(it.task.title) }
+            grouped.forEach { style.addLine(it.task.shownTitle) }
             if (plan.summarised.isNotEmpty()) style.setSummaryText("+${plan.summarised.size} more – open the desk")
             val summary = Notification.Builder(context, quietChannel)
                 .setSmallIcon(R.drawable.ic_notification)
@@ -166,6 +179,79 @@ class Notifier(private val context: Context) {
     }
 
     fun cancelTask(occurrenceId: String) = nm.cancel(occurrenceId, 0)
+
+    private fun openOcc(occId: String, intent: String?) = openIntent((occId + (intent ?: "")).hashCode()) {
+        putExtra(EXTRA_OPEN_OCC, occId); intent?.let { putExtra(EXTRA_OPEN_INTENT, it) }
+    }
+
+    /** Pushed back many times: asked once whether to split it, drop it or hand it to the AI. */
+    private fun stuck(item: DueItem, channel: String, popup: Boolean) {
+        val occ = item.occurrence
+        val times = occ.snoozeCount + occ.skipAheadCount
+        val text = "Pushed back $times times. Split it into smaller steps, drop it, or hand it to the AI?"
+        val n = Notification.Builder(context, channel)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setColor(context.getColor(R.color.notif_accent))
+            .setSubText(noticeLine(occ.id, occ.reminderCount))
+            .setContentTitle(item.task.shownTitle)
+            .setContentText(text)
+            .setStyle(Notification.BigTextStyle().bigText(text))
+            .setContentIntent(openOcc(occ.id, null))
+            .addAction(Notification.Action.Builder(null, "Split it", openOcc(occ.id, "split")).build())
+            .addAction(standardAction(occ, ActionReceiver.DROP, "Drop it"))
+            .addAction(Notification.Action.Builder(null, "Hand to AI", openOcc(occ.id, "delegate")).build())
+            .apply { if (!popup) setGroup(GROUP) }
+            .setCategory(Notification.CATEGORY_REMINDER)
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setAutoCancel(true)
+            .build()
+        nm.notify(occ.id, 0, n)
+    }
+
+    /** Morning briefing, evening carry-over, Sunday review: one quiet-ish notice each. */
+    fun summary(id: Int, d: app.spillway.core.automation.DigestText, silent: Boolean) {
+        if (!canPost()) return
+        val style = Notification.InboxStyle().setBigContentTitle(d.title)
+        d.lines.take(6).forEach { style.addLine(it) }
+        if (d.lines.size > 6) style.setSummaryText("+${d.lines.size - 6} more on the desk")
+        val n = Notification.Builder(context, CH_SUMMARIES)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setColor(context.getColor(R.color.notif_accent))
+            .setContentTitle(d.title)
+            .setContentText(d.body)
+            .setStyle(if (d.lines.isEmpty()) Notification.BigTextStyle().bigText(d.body) else style)
+            .setContentIntent(openIntent(100 + id) { putExtra(EXTRA_OPEN_QUEUE, true) })
+            .setOnlyAlertOnce(silent)
+            .apply { if (silent) setSilent(true) }
+            .setAutoCancel(true)
+            .build()
+        nm.notify(id, n)
+    }
+
+    /** "You add this every week – make it repeat?" One quiet offer per task, with the one-tap answer. */
+    fun repeatOffer(task: app.spillway.core.model.Task, s: app.spillway.core.automation.RepeatDetector.Suggestion) {
+        if (!canPost()) return
+        val make = PendingIntent.getBroadcast(
+            context, ("rep" + task.id).hashCode(),
+            Intent(context, ActionReceiver::class.java).setAction(ActionReceiver.ACTION)
+                .putExtra(ActionReceiver.EXTRA_KIND, ActionReceiver.MAKE_RECURRING).putExtra(ActionReceiver.EXTRA_TASK, task.id)
+                .putExtra(ActionReceiver.EXTRA_FREQ, s.frequency.name).putExtra(ActionReceiver.EXTRA_INTERVAL, s.interval)
+                .putExtra(ActionReceiver.EXTRA_OCC, "-"),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val n = Notification.Builder(context, CH_SUGGESTIONS)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setColor(context.getColor(R.color.notif_accent))
+            .setContentTitle("Make “${task.title}” repeat ${s.label}?")
+            .setContentText("You've added it ${s.times} times, about ${s.label}.")
+            .addAction(Notification.Action.Builder(null, "Repeat ${s.label}", make).build())
+            .setContentIntent(openIntent(("repo" + task.id).hashCode()) { putExtra(EXTRA_OPEN_QUEUE, true) })
+            .setAutoCancel(true)
+            .build()
+        nm.notify("repeat:${task.id}", 0, n)
+    }
+
+    fun cancelTag(tag: String) = nm.cancel(tag, 0)
 
     private fun standardAction(occ: Occurrence, kind: String, label: String) =
         Notification.Action.Builder(null, label, actionIntent(occ.id, occ.version, kind)).build()
@@ -187,7 +273,7 @@ class Notifier(private val context: Context) {
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(context.getColor(R.color.notif_accent))
             .setSubText(noticeLine(occ.id, occ.reminderCount))
-            .setContentTitle(item.task.title)
+            .setContentTitle(item.task.shownTitle)
             .setContentText(m)
             .setCategory(Notification.CATEGORY_ALARM)
             .setFullScreenIntent(full, true)

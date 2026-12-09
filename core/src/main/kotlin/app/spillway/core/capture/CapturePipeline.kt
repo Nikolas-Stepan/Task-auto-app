@@ -1,5 +1,7 @@
 package app.spillway.core.capture
 
+import app.spillway.core.automation.ShoppingGrouper
+import app.spillway.core.automation.SpokenCues
 import app.spillway.core.decision.DecisionInput
 import app.spillway.core.decision.DecisionModel
 import app.spillway.core.extract.DraftTask
@@ -55,6 +57,9 @@ class CapturePipeline(
     private val engine: ReminderEngine,
     private val clock: () -> Long = System::currentTimeMillis,
     private val rules: TaskExtractor = RuleBasedExtractor(),
+    /** Group plain "buy X" items into one shopping slip with a checklist. */
+    private val groupShopping: Boolean = true,
+    private val newId: () -> String = { java.util.UUID.randomUUID().toString() },
 ) {
     sealed interface TranscribeResult {
         data class Text(val text: String, val report: StageReport) : TranscribeResult
@@ -122,9 +127,13 @@ class CapturePipeline(
                 slot.release()
             }
         } ?: extraction.tasks.map { applyDefaults(it, ctx) }
+        // What was said out loud ("urgent", "set an alarm") beats the model's guess.
+        val cued = decided.map(SpokenCues::apply)
+        val final = if (groupShopping) ShoppingGrouper.group(cued, newId) else cued
+        if (final.size < cued.size) notices += "Grouped ${cued.size - final.size + final.count { it.checklist.isNotEmpty() }} items into a shopping list."
         reports += StageReport(Stage.DECIDING, decisionInfo?.displayName ?: "Defaults", clock() - t0)
         onStage(Stage.DONE)
-        return CaptureOutcome(transcript, extraction.copy(tasks = decided), reports, notices.distinct(), decisionInfo)
+        return CaptureOutcome(transcript, extraction.copy(tasks = final), reports, notices.distinct(), decisionInfo)
     }
 
     private fun applyDefaults(d: DraftTask, ctx: ExtractionContext) =

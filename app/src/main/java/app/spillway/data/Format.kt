@@ -64,3 +64,7 @@ object Format {
         }
     }
 }
+
+/** The title as lists show it: a shopping slip carries its progress, e.g. "Shopping (2/5)". */
+val app.spillway.core.model.Task.shownTitle: String
+    get() = if (checklist.isEmpty()) title else "$title (${checklist.count { it.done }}/${checklist.size})"

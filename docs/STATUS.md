@@ -63,6 +63,23 @@ Consequently, **there is no APK**, and none of these have been tried on a device
 - the calendar, contacts and SMS tools;
 - real model downloads; Whisper or Qwen speed and quality on the phone; peak RAM.
 
+### Automations added later (not yet tried on a device)
+
+The 15 automations listed in the README (escalation, spoken alert cues, briefing, evening sweep, weekly review,
+stuck prompt, duplicate merge, shopping lists, repeat offers, follow-ups, calendar hold, message drafts, share
+target, Quick Settings tile / side key / shortcut, encrypted backup). The decision logic lives in core
+(`core/automation`, `ReminderSettings.alertFor`, `NotificationPlanner`, `ReminderEngine.holdUntil` /
+`carryToTomorrow`) and is unit-tested (`AutomationsTest`, `MergingTest`, `MessageDrafterTest`, `ReminderEngineTest`).
+The Android side passed the same static compile check as the rest of the app but has not been built since:
+
+- **ML Kit text recognition** (`com.google.mlkit:text-recognition:16.0.1`) is a new dependency for screenshot
+  sharing. The model is bundled (no download, images never uploaded), but Google's ML Kit libraries may send
+  anonymous usage metrics; the recognised text and images are not sent.
+- The Quick Settings tile, side-key entry and lock-screen dictation start the microphone service through a
+  transparent activity; whether One UI allows that from the lock screen without unlocking needs checking.
+- Backups are written through MediaStore; after a reinstall, old backups are no longer "owned" by the app, so
+  automatic pruning won't remove them (restoring through the file picker still works).
+
 ## Not done or blocked
 
 | Item | Status |

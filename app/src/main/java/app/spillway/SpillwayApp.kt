@@ -6,6 +6,11 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import app.spillway.agent.AgentJobs
 import app.spillway.agent.ProviderRegistry
+import app.spillway.automation.AfterFiling
+import app.spillway.automation.BackupWorker
+import app.spillway.automation.Backups
+import app.spillway.automation.CalendarBusy
+import app.spillway.automation.Routines
 import app.spillway.core.capture.CapturePipeline
 import app.spillway.data.SecretStore
 import app.spillway.data.SettingsStore
@@ -41,9 +46,24 @@ class AppGraph(val app: Application) {
     val providers = ProviderRegistry(settings, secrets, http)
     val agentJobs = AgentJobs(app, db, settings, secrets, providers, tasks, notifier, http)
 
-    fun pipeline() = CapturePipeline(models.speechSlot, models.llmSlot, models.decisionSlot, tasks.engine())
+    val backups = Backups(app, tasks, secrets)
+    val routines = Routines(app, this)
+    val afterFiling = AfterFiling(this)
+    private val calendar = CalendarBusy(app)
+
+    fun pipeline() = CapturePipeline(
+        models.speechSlot, models.llmSlot, models.decisionSlot, tasks.engine(),
+        groupShopping = settings.current.automation.groupShopping,
+    )
+
+    /** Re-arm everything that depends on settings: summaries and the daily backup. */
+    fun applyAutomationSettings() {
+        routines.schedule()
+        BackupWorker.ensure(app, settings.current.automation.dailyBackup)
+    }
 
     init {
+        tasks.busyUntil = { now -> if (settings.current.automation.calendarAware) calendar.busyUntil(now) else null }
         tasks.onChanged = {
             alarms.schedule(tasks.nextReminderAt())
             WidgetUpdater.update(app)
@@ -55,6 +75,7 @@ class AppGraph(val app: Application) {
         val plan = tasks.processDue()
         notifier.post(plan)
         alarms.schedule(tasks.nextReminderAt())
+        routines.schedule()
         WidgetUpdater.update(app)
     }
 }
@@ -68,10 +89,24 @@ class SpillwayApp : Application() {
         graph = AppGraph(this)
         graph.notifier.createChannels()
         graph.alarms.ensureSweep()
+        graph.applyAutomationSettings()
+        publishShortcuts()
         graph.scope.launch {
             graph.tick()
             graph.agentJobs.resumeRunnable()
         }
+    }
+
+    /** Long-press the app icon → "Dictate". Dynamic so it follows the debug/release package name. */
+    private fun publishShortcuts() = runCatching {
+        val sm = getSystemService(android.content.pm.ShortcutManager::class.java) ?: return@runCatching
+        val dictate = android.content.pm.ShortcutInfo.Builder(this, "dictate")
+            .setShortLabel(getString(R.string.shortcut_dictate))
+            .setLongLabel(getString(R.string.shortcut_dictate_long))
+            .setIcon(android.graphics.drawable.Icon.createWithResource(this, R.drawable.ic_mic))
+            .setIntent(android.content.Intent(this, app.spillway.entry.QuickDictateActivity::class.java).setAction(android.content.Intent.ACTION_VIEW))
+            .build()
+        sm.dynamicShortcuts = listOf(dictate)
     }
 
     companion object {

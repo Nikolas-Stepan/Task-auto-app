@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -25,6 +26,8 @@ import androidx.navigation.NavController
 import app.spillway.core.extract.DraftTask
 import app.spillway.core.extract.ExtractorKind
 import app.spillway.data.Format
+import app.spillway.core.automation.Merging
+import app.spillway.core.model.isTerminal
 import app.spillway.design.Relay
 import app.spillway.design.components.ButtonKind
 import app.spillway.design.components.DispatchSlip
@@ -60,6 +63,11 @@ fun ReviewScreen(nav: NavController, vm: CaptureViewModel) {
     val zone = ZoneId.systemDefault()
     val count = ui.drafts.count { it.title.isNotBlank() }
     val saved = ui.phase == CapturePhase.SAVED
+    // Open slips a new item would be added to instead of becoming a duplicate.
+    val open by produceState(emptyList<app.spillway.core.model.Task>()) {
+        value = if (!graph.settings.current.automation.mergeDuplicates) emptyList() else graph.tasks.snapshot()
+            .filter { !it.occurrence.status.isTerminal && !it.task.archived }.map { it.task }.distinctBy { it.id }
+    }
 
     Column(Modifier.fillMaxSize()) {
         BackBar("Sort the slips", nav)
@@ -84,6 +92,7 @@ fun ReviewScreen(nav: NavController, vm: CaptureViewModel) {
             itemsIndexed(ui.drafts, key = { _, d -> d.localId }) { i, d ->
                 DraftSlip(
                     d, i + 1, ui.drafts.size, editing[d.localId] == true, zone, Modifier.animateItem(),
+                    joins = remember(d, open) { Merging.targetFor(d, open)?.title },
                     onToggleEdit = { editing[d.localId] = editing[d.localId] != true },
                     onRemove = { vm.removeDraft(d.localId) },
                 ) {
@@ -118,6 +127,7 @@ private fun OriginLegend() {
 @Composable
 private fun DraftSlip(
     d: DraftTask, n: Int, of: Int, editing: Boolean, zone: ZoneId, modifier: Modifier,
+    joins: String? = null,
     onToggleEdit: () -> Unit, onRemove: () -> Unit, editor: @Composable () -> Unit,
 ) {
     val today = LocalDate.now(zone)
@@ -138,6 +148,12 @@ private fun DraftSlip(
         }
         if (editing) { editor(); return@DispatchSlip }
         SlipTitle(d.title.ifBlank { "Untitled – tap Edit" })
+        joins?.let { Notice("You already have “$it”. Filing adds this to it instead of making a second slip.", tone = Tone.DEFERRED, title = "Already on your desk") }
+        if (d.checklist.isNotEmpty()) {
+            FieldRow("List", "${d.checklist.size} items", origin = Origin.SUGGESTED)
+            d.checklist.forEach { Text("☐  " + it.text, style = Relay.type.bodySmall, color = Relay.colors.ink) }
+        }
+        d.alert?.let { FieldRow("Alert", alertLabel(it), origin = Origin.STATED) }
         d.deadline?.let { FieldRow("Due", Format.deadline(it.value, today).replaceFirstChar { c -> c.uppercase() }, origin = it.provenance.origin()) }
             ?: FieldRow("Due", "No deadline", origin = Origin.DEFAULT)
         d.reminder?.let { FieldRow("Reminds", Format.interval(it.interval).replaceFirstChar { c -> c.uppercase() }, origin = it.provenance.origin()) }

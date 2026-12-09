@@ -8,6 +8,7 @@ import app.spillway.core.model.ReminderPreset
 import app.spillway.core.time.WakingHours
 import kotlinx.serialization.Serializable
 import java.time.Duration
+import java.time.Instant
 
 /** Where a "Skip ahead" lands. User-customisable per interval bracket. */
 @Serializable
@@ -63,8 +64,27 @@ data class ReminderSettings(
     val urgentAlertStyle: AlertStyle = AlertStyle.POPUP,
     /** An alarm rings for at most this long, then stays as a silent notice. */
     @Serializable(with = DurationSerializer::class) val alarmRingFor: Duration = Duration.ofMinutes(2),
+    /** Tasks with a set time get louder as it approaches: pop-up in the last 3 hours, alarm in the last hour. */
+    val escalateNearDeadline: Boolean = true,
+    /** After this many Later / Skip ahead presses a slip counts as stuck (one prompt, weekly review). */
+    val stuckAfter: Int = 5,
 ) {
-    /** The task's own choice wins; otherwise the default for its urgency (never weaker than the ordinary style). */
-    fun alertFor(task: Task): AlertStyle = task.reminder.alert
-        ?: if (task.urgency.value == Urgency.HIGH) maxOf(alertStyle, urgentAlertStyle) else alertStyle
+    /**
+     * The task's own choice wins; otherwise the default for its urgency (never weaker than the ordinary
+     * style), raised as a timed deadline approaches.
+     */
+    fun alertFor(task: Task, dueAt: Instant? = null, now: Instant? = null): AlertStyle {
+        task.reminder.alert?.let { return it }
+        val base = if (task.urgency.value == Urgency.HIGH) maxOf(alertStyle, urgentAlertStyle) else alertStyle
+        val timed = task.deadline?.value?.time != null || task.recurrence?.value?.time != null
+        if (!escalateNearDeadline || !timed || dueAt == null || now == null) return base
+        val left = Duration.between(now, dueAt)
+        val raised = when {
+            left.isNegative -> AlertStyle.POPUP          // overdue: hard to miss, but no endless ringing
+            left <= Duration.ofHours(1) -> AlertStyle.ALARM
+            left <= Duration.ofHours(3) -> AlertStyle.POPUP
+            else -> AlertStyle.STANDARD
+        }
+        return maxOf(base, raised)
+    }
 }

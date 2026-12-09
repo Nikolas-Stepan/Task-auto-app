@@ -31,6 +31,10 @@ data class DraftTask(
     val urgency: Sourced<Urgency>? = null,
     val reminder: ReminderPolicy? = null,
     val needsClarification: Boolean = clarifications.isNotEmpty(),
+    /** Set when several spoken items were grouped into one list slip (e.g. shopping). */
+    val checklist: List<app.spillway.core.model.CheckItem> = emptyList(),
+    /** Alert style the user asked for out loud ("set an alarm"). */
+    val alert: app.spillway.core.model.AlertStyle? = null,
 )
 
 @Serializable

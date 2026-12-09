@@ -135,7 +135,7 @@ class CaptureViewModel(app: Application) : AndroidViewModel(app) {
         val drafts = s.drafts.filter { it.title.isNotBlank() }
         _ui.update { it.copy(phase = CapturePhase.SAVED) }
         viewModelScope.launch {
-            graph.tasks.saveCapture(
+            val summary = graph.tasks.saveCaptureDetailed(
                 CaptureEntity(
                     id = s.captureId, transcript = s.originalTranscript.ifBlank { s.transcript },
                     editedTranscript = s.transcript.takeIf { it != s.originalTranscript && s.originalTranscript.isNotBlank() },
@@ -144,6 +144,7 @@ class CaptureViewModel(app: Application) : AndroidViewModel(app) {
                 ),
                 drafts,
             )
+            graph.afterFiling.handle(summary)
             onSaved()
             _ui.value = CaptureUi()
         }

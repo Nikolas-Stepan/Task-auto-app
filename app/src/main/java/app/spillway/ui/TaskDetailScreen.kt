@@ -2,13 +2,17 @@ package app.spillway.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.SnackbarHostState
@@ -21,12 +25,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import app.spillway.core.model.Assignee
+import app.spillway.core.model.DraftChannel
+import app.spillway.core.model.PreparedDraft
+import app.spillway.core.model.Task
 import app.spillway.core.model.EventType
 import app.spillway.core.model.OccurrenceStatus
 import app.spillway.core.model.TaskEvent
@@ -60,7 +70,7 @@ import java.time.ZonedDateTime
 
 /** One slip in full: every field with its origin, the actions, the original words and the delivery history. */
 @Composable
-fun TaskDetailScreen(nav: NavController, occurrenceId: String) {
+fun TaskDetailScreen(nav: NavController, occurrenceId: String, openIntent: String? = null) {
     val graph = LocalGraph.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
@@ -142,6 +152,48 @@ fun TaskDetailScreen(nav: NavController, occurrenceId: String) {
                         action = occ.activeJobId?.let { id -> { RelayButton("Open tracking", { nav.navigate(Dest.job(id)) }, kind = ButtonKind.QUIET, icon = RelayIcons.Dispatch) } })
                 }
 
+                if (task.checklist.isNotEmpty()) {
+                    item(key = "h-list") { SectionHeader("List · ${task.checklist.count { it.done }} of ${task.checklist.size}") }
+                    items(task.checklist.size, key = { "chk-$it" }) { i ->
+                        val c = task.checklist[i]
+                        Row(
+                            Modifier.fillMaxWidth().clickable(enabled = actionable) {
+                                haptics.tick()
+                                scope.launch { graph.tasks.toggleCheck(task.id, i)?.let { snackbar.showSnackbar(it) } }
+                            }.padding(vertical = Grid.x1),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(checked = c.done, onCheckedChange = null, enabled = actionable)
+                            Text(
+                                c.text, style = Relay.type.body, color = if (c.done) Relay.colors.inkMuted else Relay.colors.ink,
+                                textDecoration = if (c.done) TextDecoration.LineThrough else null,
+                            )
+                        }
+                    }
+                }
+                task.followUpOf?.let {
+                    item(key = "followup") { MonoText("A check-back on an earlier slip you marked done.") }
+                }
+                val pushedBack = occ.snoozeCount + occ.skipAheadCount
+                if (actionable && occ.status == OccurrenceStatus.OPEN && (openIntent == "split" || pushedBack >= settings.reminders.stuckAfter)) item(key = "stuck") {
+                    Notice(
+                        "Pushed back $pushedBack times. Smaller steps are easier to start – or let it go, or let the AI take it.",
+                        tone = Tone.DEFERRED, title = "Stuck?",
+                        action = {
+                            SlipActions {
+                                RelayButton("Dictate smaller steps", { nav.navigate(Dest.capture(true)) }, kind = ButtonKind.SECONDARY, icon = RelayIcons.Mic)
+                                RelayButton("Drop it", {
+                                    scope.launch { graph.tasks.act(occ.id, TaskAction.Cancel); nav.popBackStack() }
+                                }, kind = ButtonKind.QUIET, icon = RelayIcons.Close)
+                                RelayButton("Forward to AI", { delegating = item }, kind = ButtonKind.DELEGATE, icon = RelayIcons.Forward)
+                            }
+                        },
+                    )
+                }
+                task.preparedDraft?.let { d ->
+                    if (actionable) item(key = "draft") { PreparedDraftNotice(task, d, snackbar) }
+                }
+
                 item(key = "h-details") { SectionHeader("Details") }
                 item(key = "details") {
                     val e = editing
@@ -204,6 +256,13 @@ fun TaskDetailScreen(nav: NavController, occurrenceId: String) {
         DelegateSheet(d, onDismiss = { delegating = null }, onStarted = { jobId -> delegating = null; actions.forwarded(d); nav.navigate(Dest.job(jobId)) }, nav = nav)
     }
     LaunchedEffect(Unit) { graph.notifier.cancelTask(occurrenceId) }
+    // From the "Hand to AI" button on a stuck-task notification: open the forward sheet straight away.
+    var autoDelegated by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(openIntent, task?.id, occ?.status) {
+        if (openIntent == "delegate" && !autoDelegated && task != null && occ?.status == OccurrenceStatus.OPEN) {
+            autoDelegated = true; delegating = TaskItem(task, occ, null, null)
+        }
+    }
 }
 
 private fun refNumberFor(occurrenceId: String) = app.spillway.design.components.refNumber('D', occurrenceId)
@@ -253,8 +312,48 @@ private fun HistoryRow(ev: TaskEvent, now: Instant, zone: ZoneId, first: Boolean
         EventType.AI_CANCELLED -> "AI job cancelled"
         EventType.EDITED -> "Edited"
         EventType.REMINDER_INTERVAL_CHANGED -> "Reminder frequency changed"
-        EventType.DEFERRED_BY_QUIET_HOURS -> "Held until waking hours"
+        EventType.DEFERRED_BY_QUIET_HOURS -> if (ev.detail == null) "Held until waking hours" else "Held back"
     }
     val extra = listOfNotNull(ev.detail, ev.newReminderAt?.let { "next notice " + Format.whenShort(it, now, zone) }).joinToString(" · ")
     TrackRow(TrackEvent(Format.whenShort(ev.at, now, zone), label, historyState(ev.type), extra.ifEmpty { null }), first = first, last = last)
+}
+
+/**
+ * A message the on-device AI wrote in advance. Nothing is sent from here: the buttons open your own
+ * Messages/Email app with the words filled in, and you press send there (or don't).
+ */
+@Composable
+private fun PreparedDraftNotice(task: Task, d: PreparedDraft, snackbar: SnackbarHostState) {
+    val context = LocalContext.current
+    val graph = LocalGraph.current
+    val scope = rememberCoroutineScope()
+    val phone = d.recipient?.takeIf { r -> r.count { it.isDigit() } >= 5 && r.all { it.isDigit() || it in "+ -()" } }?.filter { it.isDigit() || it == '+' }
+    val email = d.recipient?.takeIf { Regex("""[^@\s]+@[^@\s]+\.[a-zA-Z]{2,}""").matches(it) }
+    fun open() {
+        val i = when (d.channel) {
+            DraftChannel.SMS -> android.content.Intent(android.content.Intent.ACTION_SENDTO, android.net.Uri.parse("smsto:" + (phone ?: ""))).putExtra("sms_body", d.body)
+            DraftChannel.EMAIL -> android.content.Intent(android.content.Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:" + (email ?: "")))
+                .putExtra(android.content.Intent.EXTRA_SUBJECT, task.title).putExtra(android.content.Intent.EXTRA_TEXT, d.body)
+            DraftChannel.MESSAGE -> android.content.Intent.createChooser(
+                android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, d.body), "Send with…",
+            )
+        }
+        runCatching { context.startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            .onFailure { scope.launch { snackbar.showSnackbar("No app here can send that – use Copy") } }
+    }
+    val to = d.recipient?.let { " to $it" } ?: ""
+    Notice(
+        "“${d.body}”", tone = Tone.DELEGATION, title = "Draft ready$to · written on this phone",
+        action = {
+            SlipActions {
+                RelayButton(if (d.channel == DraftChannel.EMAIL) "Open in Email" else if (d.channel == DraftChannel.SMS) "Open in Messages" else "Send with…", ::open, kind = ButtonKind.SECONDARY, icon = RelayIcons.Forward)
+                RelayButton("Copy", {
+                    context.getSystemService(android.content.ClipboardManager::class.java)
+                        ?.setPrimaryClip(android.content.ClipData.newPlainText("Draft", d.body))
+                    scope.launch { snackbar.showSnackbar("Copied") }
+                }, kind = ButtonKind.QUIET, icon = RelayIcons.Receipt)
+                RelayButton("Discard", { scope.launch { graph.tasks.setPreparedDraft(task.id, null) } }, kind = ButtonKind.QUIET, icon = RelayIcons.Close)
+            }
+        },
+    )
 }

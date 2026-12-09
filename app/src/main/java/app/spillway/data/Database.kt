@@ -99,6 +99,10 @@ interface TaskDao {
     @Query("SELECT MIN(nextReminderAt) FROM occurrences WHERE status IN ('OPEN','IN_PROGRESS') AND nextReminderAt IS NOT NULL")
     suspend fun nextReminderAt(): Long?
     @Query("SELECT * FROM events WHERE taskId = :taskId ORDER BY at DESC") fun eventsFor(taskId: String): Flow<List<EventEntity>>
+    @Query("SELECT * FROM events WHERE at >= :since") suspend fun eventsSince(since: Long): List<EventEntity>
+    @Query("SELECT * FROM occurrences") suspend fun allOccurrences(): List<OccurrenceEntity>
+    @Query("SELECT * FROM events") suspend fun allEvents(): List<EventEntity>
+    @Query("SELECT * FROM captures") suspend fun allCaptures(): List<CaptureEntity>
     @Query("SELECT * FROM captures WHERE id = :id") suspend fun capture(id: String): CaptureEntity?
     @Query("SELECT * FROM captures ORDER BY createdAt DESC LIMIT 100") fun observeCaptures(): Flow<List<CaptureEntity>>
     @Query("SELECT COUNT(*) FROM tasks WHERE captureId = :captureId") suspend fun taskCountFor(captureId: String): Int

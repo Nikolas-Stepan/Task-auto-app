@@ -47,18 +47,33 @@ class ActionReceiver : BroadcastReceiver() {
         const val NOW = "now"; const val LATER = "later"; const val SKIP = "skip"; const val DONE = "done"
         /** An alarm reminder timed out or was swiped away: stop ringing, keep the slip as a silent notice. */
         const val SILENCE = "silence"
+        /** Stuck slip: stop it (the record is kept). */
+        const val DROP = "drop"
+        /** "You add this every week": make the task repeat. */
+        const val MAKE_RECURRING = "make_recurring"
+        const val EXTRA_TASK = "taskId"; const val EXTRA_FREQ = "frequency"; const val EXTRA_INTERVAL = "interval"
     }
 
     override fun onReceive(context: Context, intent: Intent) = async {
         val g = SpillwayApp.graph(context)
         val occ = intent.getStringExtra(EXTRA_OCC) ?: return@async
         val version = intent.getLongExtra(EXTRA_VERSION, -1).takeIf { it >= 0 }
-        if (intent.getStringExtra(EXTRA_KIND) == SILENCE) { g.notifier.silence(occ); return@async }
+        when (intent.getStringExtra(EXTRA_KIND)) {
+            SILENCE -> { g.notifier.silence(occ); return@async }
+            MAKE_RECURRING -> {
+                val taskId = intent.getStringExtra(EXTRA_TASK) ?: return@async
+                val freq = runCatching { app.spillway.core.model.Frequency.valueOf(intent.getStringExtra(EXTRA_FREQ)!!) }.getOrNull() ?: return@async
+                g.tasks.makeRecurring(taskId, freq, intent.getIntExtra(EXTRA_INTERVAL, 1))
+                g.notifier.cancelTag("repeat:$taskId")
+                return@async
+            }
+        }
         val action = when (intent.getStringExtra(EXTRA_KIND)) {
             NOW -> TaskAction.Start
             LATER -> TaskAction.Later
             SKIP -> TaskAction.SkipAhead()
             DONE -> TaskAction.Done
+            DROP -> TaskAction.Cancel
             else -> return@async
         }
         g.tasks.act(occ, action, version)

@@ -82,7 +82,28 @@ data class Task(
     @Serializable(with = InstantSerializer::class) val createdAt: Instant,
     val captureId: String? = null,
     val archived: Boolean = false,
+    /** Items of a grouped list (e.g. a shopping slip); ticking all of them completes the slip. */
+    val checklist: List<CheckItem> = emptyList(),
+    /** A message prepared on the phone for "text/email X about Y" tasks. Never sent without the user. */
+    val preparedDraft: PreparedDraft? = null,
+    /** For an automatic follow-up ("check whether Peter sent the invoice"): the task it follows. */
+    val followUpOf: String? = null,
 )
+
+@Serializable
+data class CheckItem(val text: String, val done: Boolean = false)
+
+@Serializable
+data class PreparedDraft(
+    val channel: DraftChannel,
+    val recipient: String?,
+    val body: String,
+    /** Which engine wrote it, shown next to the text. */
+    val engine: String,
+)
+
+@Serializable
+enum class DraftChannel { SMS, EMAIL, MESSAGE }
 
 @Serializable
 data class Clarification(val field: String, val question: String, val answer: String? = null)
@@ -187,6 +208,8 @@ data class Occurrence(
     @Serializable(with = InstantSerializer::class) val startedAt: Instant? = null,
     @Serializable(with = InstantSerializer::class) val completedAt: Instant? = null,
     val activeJobId: String? = null,
+    /** When the "you keep pushing this back" prompt was shown (once per occurrence). */
+    @Serializable(with = InstantSerializer::class) val stuckPromptedAt: Instant? = null,
     /** Monotonic version used for optimistic concurrency (notification action vs. UI race). */
     val version: Long = 0,
 )

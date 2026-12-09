@@ -193,7 +193,7 @@ class WidgetCaptureService : Service() {
         val outcome = withContext(Dispatchers.Default) { p.extract(text, ExtractionContext(Instant.now(), ZoneId.systemDefault())) {} }
         val drafts = outcome.extraction.tasks.filter { it.title.isNotBlank() }
         val captureId = UUID.randomUUID().toString()
-        val saved = graph.tasks.saveCapture(
+        val summary = graph.tasks.saveCaptureDetailed(
             CaptureEntity(
                 id = captureId, transcript = text, editedTranscript = null,
                 extractor = outcome.extraction.extractor.label, sttEngine = engine,
@@ -202,10 +202,13 @@ class WidgetCaptureService : Service() {
             ),
             drafts,
         )
+        graph.afterFiling.handle(summary)
+        // Merged items count as filed; they're shown as "added to" the slip they joined.
+        val titles = summary.created.map { it.title } + summary.merged.map { "Added to ${it.title}" }
         WidgetCaptureState.set(
             this,
-            if (saved.isEmpty()) WidgetCaptureState.State(WidgetCaptureState.Phase.PROBLEM, captureId = captureId, message = "Heard you, but found no tasks. Open the transcript to file it by hand.")
-            else WidgetCaptureState.State(WidgetCaptureState.Phase.FILED, captureId = captureId, count = saved.size, titles = saved.map { it.title }),
+            if (titles.isEmpty()) WidgetCaptureState.State(WidgetCaptureState.Phase.PROBLEM, captureId = captureId, message = "Heard you, but found no tasks. Open the transcript to file it by hand.")
+            else WidgetCaptureState.State(WidgetCaptureState.Phase.FILED, captureId = captureId, count = titles.size, titles = titles),
         )
         finish()
     }

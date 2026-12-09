@@ -1,5 +1,6 @@
 package app.spillway.widgets
 
+import app.spillway.data.shownTitle
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -159,7 +160,7 @@ object WidgetUpdater {
         } else {
             val pos = queue.indexOf(item) + 1
             setTextViewText(R.id.next_label, if (queue.size > 1) "${context.getString(R.string.next_label)} · $pos of ${queue.size}" else context.getString(R.string.next_label))
-            setTextViewText(R.id.next_title, item.task.title)
+            setTextViewText(R.id.next_title, item.task.shownTitle)
             setTextViewText(R.id.next_meta, meta(item, now, zone))
             setTextViewText(R.id.next_ref, refNumber('D', item.occurrence.id))
             setViewVisibility(R.id.next_actions, android.view.View.VISIBLE)
@@ -184,7 +185,7 @@ object WidgetUpdater {
             upcoming.take(12).forEach { item ->
                 val occ = item.occurrence
                 val row = RemoteViews(context.packageName, R.layout.widget_today_row).apply {
-                    setTextViewText(R.id.row_title, item.task.title)
+                    setTextViewText(R.id.row_title, item.task.shownTitle)
                     setTextViewText(R.id.row_meta, meta(item, now, zone).ifEmpty { if (item.view == TaskView.TODAY) "today" else "upcoming" })
                     setContentDescription(R.id.row_done, "Done: " + item.task.title)
                     setContentDescription(R.id.row_later, "Later: " + item.task.title)

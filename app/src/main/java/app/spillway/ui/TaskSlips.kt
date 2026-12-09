@@ -1,5 +1,6 @@
 package app.spillway.ui
 
+import app.spillway.data.shownTitle
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.DropdownMenu
@@ -224,7 +225,7 @@ fun TaskSlip(
                 onClick = onOpen, onClickLabel = "Open slip",
                 stub = if (!live) null else ({ SlipStub(item, actions!!, onForward) }),
             ) {
-                SlipTitle(item.task.title)
+                SlipTitle(item.task.shownTitle)
                 TaskSlipFields(item, now, zone, compact)
             }
             if (stamp != null) ConfirmationStamp(stamp.text, Modifier.align(Alignment.TopEnd).padding(top = Grid.x10, end = Grid.x4), stamp.tone)

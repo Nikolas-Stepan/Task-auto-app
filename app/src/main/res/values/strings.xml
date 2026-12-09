@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Spillway</string>
+    <string name="dictate_name">Spillway Dictate</string>
+    <string name="shortcut_dictate">Dictate</string>
+    <string name="shortcut_dictate_long">Dictate tasks</string>
+    <string name="tile_dictate">Dictate</string>
+    <string name="share_label">File in Spillway</string>
     <string name="widget_capture">Spillway – capture</string>
     <string name="widget_next">Spillway – next slip</string>
     <string name="widget_today">Spillway – desk</string>

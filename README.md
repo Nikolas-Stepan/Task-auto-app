@@ -61,6 +61,32 @@ Schedule, Dispatch and Archive. See [docs/DESIGN.md](docs/DESIGN.md) and the ren
 - **Next slip**: Done / Later / Skip / Start, and › to page through everything waiting.
 - **Desk**: today's slips, each with a tick box (Done) and a clock (Later); tapping a slip opens it.
 
+**Automations** (each can be switched off in Settings → Automations; none adds buttons to the main screens)
+- **Louder near the deadline**: a timed task becomes a pop-up 3 hours before it is due and an alarm in the last
+  hour. Saying "set an alarm to…" or "urgent" while dictating sets the alert style for that task.
+- **Morning briefing** when your waking hours start, an **evening sweep** that moves today's unfinished reminders
+  to tomorrow morning (deadlines stay put), and a **weekly review** on Sunday evening.
+- **Stuck tasks**: after a slip has been pushed back 5 times, the notice asks once: split it, drop it or hand it to
+  the AI.
+- **No duplicates**: saying something that's already on your desk adds to that slip instead of making a second
+  one. The review screen shows it beforehand.
+- **Shopping lists**: "buy milk, eggs and bread" becomes one *Shopping* slip with tick boxes (one per shop when
+  you name the shop). Ticking the last item completes it.
+- **Repeats**: add the same thing a few weeks running and Spillway offers to make it repeat.
+- **Waiting on someone**: completing "ask Peter for the invoice" creates "Check if Peter sent the invoice" three
+  days later. Undo removes it too.
+- **Calendar-aware**: ordinary reminders wait until a meeting in your phone's calendar ends. Alarms still ring.
+- **Message drafts**: for "text Anna that…" / "email the landlord about…", the on-device model writes a draft in
+  the background. It is never sent for you and never written by a paid service; you open it in your own
+  Messages or Email app.
+- **Share to Spillway** from any app: text, links and screenshots (read on the phone by ML Kit's bundled text
+  recogniser). The words open in the capture screen for a look before anything is filed.
+- **Dictate from anywhere**: a Quick Settings tile, a long-press "Dictate" shortcut on the app icon, and a
+  *Spillway Dictate* launcher entry you can put on Samsung's side key (Settings → Advanced features → Side
+  button → Double press → Open app). All work from the lock screen and file the same way as the capture widget.
+- **Encrypted daily backup** to *Download/Spillway Backups* (AES-256-GCM, newest 7 kept). The key comes from a
+  recovery code shown in Settings → Backups; write it down. Restore from the same screen.
+
 **AI jobs** ([docs/AGENT.md](docs/AGENT.md))
 - Anthropic (Claude), OpenAI, xAI or any OpenAI-compatible endpoint, with **your API key** stored in the Android
   Keystore.

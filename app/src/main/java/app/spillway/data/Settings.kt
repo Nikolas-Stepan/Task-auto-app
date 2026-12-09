@@ -13,6 +13,23 @@ import kotlinx.serialization.json.Json
 
 @Serializable enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
+/** Automations that run by themselves. Each can be switched off in Settings → Automations. */
+@Serializable
+data class AutomationSettings(
+    val morningBriefing: Boolean = true,
+    val eveningCarryOver: Boolean = true,
+    val weeklyReview: Boolean = true,
+    val mergeDuplicates: Boolean = true,
+    val groupShopping: Boolean = true,
+    val spotRepeats: Boolean = true,
+    val followUps: Boolean = true,
+    /** Hold reminders while a calendar event is on (needs calendar access). */
+    val calendarAware: Boolean = true,
+    /** Prepare message drafts with the on-device AI (never sent without you; never a paid service). */
+    val prepareDrafts: Boolean = true,
+    val dailyBackup: Boolean = true,
+)
+
 @Serializable
 data class AppSettings(
     val reminders: ReminderSettings = ReminderSettings(),
@@ -41,6 +58,7 @@ data class AppSettings(
     val reduceMotion: Boolean = false,
     val smsSendingEnabled: Boolean = false,
     val onboardingDone: Boolean = false,
+    val automation: AutomationSettings = AutomationSettings(),
 )
 
 /** Small JSON settings store; reads are synchronous and cheap, writes are atomic (commit). */
@@ -63,6 +81,11 @@ class SettingsStore(context: Context) {
     }
 
     // Runtime state that is not a user setting.
+    /** Normalised titles we already offered to make recurring (offered once). */
+    var repeatOffered: Set<String>
+        get() = prefs.getStringSet("repeatOffered", emptySet()) ?: emptySet()
+        set(v) { prefs.edit().putStringSet("repeatOffered", v).apply() }
+
     var lastAudibleAt: Long
         get() = prefs.getLong("lastAudibleAt", 0)
         set(v) { prefs.edit().putLong("lastAudibleAt", v).apply() }
