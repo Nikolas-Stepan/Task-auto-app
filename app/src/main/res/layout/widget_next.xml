@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/widget_bg" android:orientation="vertical" android:padding="16dp">
+    <TextView android:id="@+id/next_label" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="Next" android:textColor="@color/widget_muted" android:textSize="12sp" />
+    <TextView android:id="@+id/next_title" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+        android:ellipsize="end" android:maxLines="2" android:text="@string/nothing_due" android:textColor="@color/widget_text" android:textSize="18sp" />
+    <TextView android:id="@+id/next_meta" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:maxLines="1" android:textColor="@color/widget_muted" android:textSize="12sp" />
+    <LinearLayout android:id="@+id/next_actions" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="8dp" android:orientation="horizontal">
+        <Button android:id="@+id/next_done" android:layout_width="0dp" android:layout_height="40dp" android:layout_weight="1"
+            android:background="@drawable/widget_button" android:text="@string/done" android:textColor="#FFFFFF" />
+        <Button android:id="@+id/next_later" android:layout_width="0dp" android:layout_height="40dp" android:layout_weight="1"
+            android:layout_marginStart="8dp" android:background="@drawable/widget_button" android:text="@string/later" android:textColor="#FFFFFF" />
+    </LinearLayout>
+</LinearLayout>

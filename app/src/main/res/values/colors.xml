@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ink">#1C2B2D</color>
+    <color name="paper">#F6F4EF</color>
+    <color name="water">#2F6F73</color>
+    <color name="water_soft">#D7E7E6</color>
+    <color name="widget_bg">#F2F6F5</color>
+    <color name="widget_text">#1C2B2D</color>
+    <color name="widget_muted">#5B6B6C</color>
+    <color name="ic_launcher_background">#2F6F73</color>
+</resources>

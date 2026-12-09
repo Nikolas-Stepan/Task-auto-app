@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Spillway</string>
+    <string name="widget_capture">Spillway – capture</string>
+    <string name="widget_next">Spillway – next task</string>
+    <string name="widget_today">Spillway – today</string>
+    <string name="widget_capture_desc">One tap to speak a brain dump</string>
+    <string name="widget_next_desc">Your next task with Done and Later</string>
+    <string name="widget_today_desc">How many tasks today, and what is coming up</string>
+    <string name="capture">Capture</string>
+    <string name="done">Done</string>
+    <string name="later">Later</string>
+    <string name="nothing_due">Nothing waiting. Nice.</string>
+    <string name="today_count">%1$d today</string>
+</resources>
