@@ -19,7 +19,7 @@ jobs:
         working-directory: ios/Packages/SpillwayCore
   app:
     runs-on: macos-15
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - name: Select Xcode
@@ -54,6 +54,12 @@ jobs:
           echo "TEST_RUNNER_SPILLWAY_TEST_GGUF=$M/test.gguf" >> "$GITHUB_ENV"
           echo "TEST_RUNNER_SPILLWAY_TEST_WHISPER=$M/ggml-tiny.en.bin" >> "$GITHUB_ENV"
           echo "TEST_RUNNER_SPILLWAY_TEST_WAV=$M/jfk.wav" >> "$GITHUB_ENV"
+      - uses: actions/cache@v4
+        with:
+          path: ios/Packages/SpillwayNative/Frameworks
+          key: llama-xcframework-b13132-ios-sim-v1
+      - name: Build llama.cpp for the Simulator (cached)
+        run: LLAMA_SRC="$RUNNER_TEMP/llama.cpp" bash ios/scripts/fetch-llama.sh
       - name: Build and test
         working-directory: ios
         run: |

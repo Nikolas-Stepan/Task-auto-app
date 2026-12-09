@@ -23,3 +23,4 @@ DerivedData/
 /ios/*.xcodeproj
 /ios/**/Info.plist
 /ios/**/*.entitlements
+/ios/Packages/SpillwayNative/Frameworks/
