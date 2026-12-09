@@ -69,5 +69,5 @@ public struct ExtractionContext: Sendable {
 
 public protocol TaskExtractor: Sendable {
     var info: ExtractorInfo { get }
-    func extract(_ transcript: String, _ ctx: ExtractionContext) async -> ExtractionResult
+    func extract(_ transcript: String, _ ctx: ExtractionContext) async throws -> ExtractionResult
 }
