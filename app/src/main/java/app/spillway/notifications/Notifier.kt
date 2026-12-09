@@ -222,7 +222,8 @@ class Notifier(private val context: Context) {
             .setStyle(if (d.lines.isEmpty()) Notification.BigTextStyle().bigText(d.body) else style)
             .setContentIntent(openIntent(100 + id) { putExtra(EXTRA_OPEN_QUEUE, true) })
             .setOnlyAlertOnce(silent)
-            .apply { if (silent) setSilent(true) }
+            // The platform Builder has no setSilent; this is what NotificationCompat.setSilent does on API 26+.
+            .apply { if (silent) setGroup("silent").setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY) }
             .setAutoCancel(true)
             .build()
         nm.notify(id, n)
