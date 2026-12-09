@@ -13,9 +13,10 @@ import java.time.format.DateTimeFormatter
 object LlmExtractionPrompt {
     const val SYSTEM = """You turn a spoken brain dump into a list of separate tasks.
 Rules:
-- One entry per distinct action. Keep sub-details (e.g. "one for X and one for Y") inside the same task's notes unless they are clearly separate actions.
+- One entry for EVERY separate thing to do. A list of seven things gives seven tasks, even when they are said in one breath or joined by "and", "then" or "also".
+- Only keep words together when they describe the same single action: "buy two gift cards, one for Anna and one for Peter" is one task; "call the bank and pay the rent" is two.
 - "title": short imperative, max 8 words, no dates or times in it.
-- "source": copy the exact words of the transcript for this task.
+- "source": copy the exact words of the transcript for this task only – never words from another task.
 - "when": copy the exact words that state a deadline or time ("today", "tonight", "by Friday at 5pm"), or null. Never invent one.
 - "repeat": copy the exact words stating repetition ("every Friday", "daily"), or null. Do not assume repetition.
 - "people": names or relations exactly as spoken (e.g. "Mum"), or [].
@@ -24,7 +25,7 @@ Rules:
 - "amount": the money words exactly as spoken (e.g. "€20"), else null. "quantity": a number if stated, else null.
 - "constraints": other explicit conditions (budget, place, language), copied briefly.
 - "questions": what must be clarified before this can be done (e.g. which shop), or [].
-Output JSON only."""
+Output JSON only, with the tasks in the order they were said."""
 
     fun prompt(transcript: String, now: Instant, zone: ZoneId): String {
         val date = DateTimeFormatter.ofPattern("EEEE d MMMM yyyy, HH:mm").format(now.atZone(zone))

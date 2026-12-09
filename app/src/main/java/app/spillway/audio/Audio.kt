@@ -91,7 +91,8 @@ class SystemRecognizer(private val context: Context) {
     sealed interface Event {
         data class Partial(val text: String) : Event
         data class Final(val text: String) : Event
-        data class Error(val message: String) : Event
+        /** [silence] = nothing was heard (a pause), not a real failure. */
+        data class Error(val message: String, val silence: Boolean = false) : Event
     }
 
     private var recognizer: SpeechRecognizer? = null
@@ -117,12 +118,13 @@ class SystemRecognizer(private val context: Context) {
                 onEvent(Event.Final(results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()))
             }
             override fun onError(error: Int) {
+                val silence = error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT
                 onEvent(Event.Error(when (error) {
                     SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "Didn't catch anything"
                     SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE, SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED -> "This language isn't installed for on-device recognition"
                     SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Microphone permission is needed"
                     else -> "Speech recognition error ($error)"
-                }))
+                }, silence))
             }
         })
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
