@@ -171,6 +171,7 @@ class ReminderEngine(
             nextReminderAt = next, nextReminderIsOverride = false,
             snoozeCount = occ.snoozeCount + 1,
             firstReminderAt = occ.firstReminderAt ?: now,
+            lastDeferredAt = now,
         ).bump()
         return Transition(updated, listOf(event(occ, EventType.SNOOZED, now, "Later: ${human(task.reminder.interval)}", next)))
     }
@@ -196,6 +197,7 @@ class ReminderEngine(
             nextReminderAt = next, nextReminderIsOverride = false,
             skipAheadCount = occ.skipAheadCount + 1,
             firstReminderAt = occ.firstReminderAt ?: now,
+            lastDeferredAt = now,
         ).bump()
         return Transition(updated, listOf(event(occ, EventType.SKIPPED_AHEAD, now, "Skip ahead$note", next)))
     }
@@ -203,7 +205,7 @@ class ReminderEngine(
     /** User picked an exact time for the next reminder. One-shot: the normal cadence resumes afterwards. */
     fun overrideNextReminder(occ: Occurrence, at: Instant, now: Instant): Transition {
         requireActive(occ)
-        val updated = occ.copy(nextReminderAt = at, nextReminderIsOverride = true).bump()
+        val updated = occ.copy(nextReminderAt = at, nextReminderIsOverride = true, lastDeferredAt = now).bump()
         return Transition(updated, listOf(event(occ, EventType.OVERRIDE_SET, now, null, at)))
     }
 

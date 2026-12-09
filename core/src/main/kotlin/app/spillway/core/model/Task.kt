@@ -139,6 +139,14 @@ enum class MissedPolicy {
 @Serializable
 enum class OccurrenceStatus { OPEN, IN_PROGRESS, AI_WORKING, DONE, MISSED, CANCELLED }
 
+/**
+ * A reminder has been delivered and the user has not acted on it since: the slip is waiting on the desk.
+ * Deferring it (Later / Skip ahead / remind me at…) takes it out of this state until the next notice.
+ */
+val Occurrence.isRedelivered: Boolean
+    get() = status == OccurrenceStatus.OPEN && assignee == Assignee.USER && lastRemindedAt != null &&
+        (lastDeferredAt == null || lastRemindedAt.isAfter(lastDeferredAt))
+
 val OccurrenceStatus.isTerminal get() = this == OccurrenceStatus.DONE || this == OccurrenceStatus.MISSED || this == OccurrenceStatus.CANCELLED
 
 @Serializable
@@ -161,6 +169,8 @@ data class Occurrence(
     val snoozeCount: Int = 0,
     /** "Skip ahead" – larger deliberate reschedules. */
     val skipAheadCount: Int = 0,
+    /** When the user last moved this occurrence (Later, Skip ahead, an explicit "remind me at"). */
+    @Serializable(with = InstantSerializer::class) val lastDeferredAt: Instant? = null,
     @Serializable(with = InstantSerializer::class) val startedAt: Instant? = null,
     @Serializable(with = InstantSerializer::class) val completedAt: Instant? = null,
     val activeJobId: String? = null,

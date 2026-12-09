@@ -1,5 +1,6 @@
 package app.spillway.core.reminder
 
+import app.spillway.core.model.isRedelivered
 import app.spillway.core.model.Category
 import app.spillway.core.model.Deadline
 import app.spillway.core.model.EventType
@@ -21,6 +22,7 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -59,6 +61,25 @@ class ReminderEngineTest {
         assertEquals(0, snoozed.occurrence.skipAheadCount)
         assertEquals(LocalDate.of(2025, 12, 10), t.deadline!!.value.date, "deadline untouched")
         assertEquals(EventType.SNOOZED, snoozed.events.single().type)
+    }
+
+    @Test
+    fun `a delivered notice is waiting until the user defers it, and waiting again after the next notice`() {
+        val t = task(Deadline(LocalDate.of(2025, 12, 10)))
+        val created = engine.createFirstOccurrence(t, at(2025, 12, 10, 9, 0), zone).occurrence
+        assertFalse(created.isRedelivered, "nothing delivered yet")
+        val shown = engine.onReminderShown(t, created, at(2025, 12, 10, 9, 30), zone).occurrence
+        assertTrue(shown.isRedelivered)
+        val later = engine.snooze(t, shown, at(2025, 12, 10, 9, 31), zone).occurrence
+        assertFalse(later.isRedelivered, "deferred by the user")
+        val again = engine.onReminderShown(t, later, at(2025, 12, 10, 10, 1), zone).occurrence
+        assertTrue(again.isRedelivered)
+        val skipped = engine.skipAhead(t, again, at(2025, 12, 10, 10, 2), zone).occurrence
+        assertFalse(skipped.isRedelivered)
+        val overridden = engine.overrideNextReminder(engine.onReminderShown(t, skipped, at(2025, 12, 11, 8, 0), zone).occurrence, at(2025, 12, 11, 15, 0), at(2025, 12, 11, 8, 5)).occurrence
+        assertFalse(overridden.isRedelivered)
+        val started = engine.start(t, engine.onReminderShown(t, overridden, at(2025, 12, 11, 15, 0), zone).occurrence, at(2025, 12, 11, 15, 1), zone).occurrence
+        assertFalse(started.isRedelivered, "in progress is not waiting")
     }
 
     @Test

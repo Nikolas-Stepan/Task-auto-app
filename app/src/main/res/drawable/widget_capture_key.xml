@@ -1,0 +1,5 @@
+<!-- The capture key: signal-yellow fill with an ink glyph (signal is never used for text). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/signal" />
+    <corners android:radius="4dp" />
+</shape>

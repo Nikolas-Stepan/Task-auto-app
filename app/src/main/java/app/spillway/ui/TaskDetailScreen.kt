@@ -1,22 +1,16 @@
 package app.spillway.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -28,10 +22,11 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
+import app.spillway.core.model.Assignee
 import app.spillway.core.model.EventType
 import app.spillway.core.model.OccurrenceStatus
 import app.spillway.core.model.TaskEvent
@@ -40,19 +35,38 @@ import app.spillway.core.reminder.SkipTarget
 import app.spillway.data.Format
 import app.spillway.data.TaskAction
 import app.spillway.data.TaskItem
+import app.spillway.design.Relay
+import app.spillway.design.components.ButtonKind
+import app.spillway.design.components.ConfirmationStamp
+import app.spillway.design.components.DispatchSlip
+import app.spillway.design.components.FieldRow
+import app.spillway.design.components.MonoText
+import app.spillway.design.components.Notice
+import app.spillway.design.components.RelayButton
+import app.spillway.design.components.SectionHeader
+import app.spillway.design.components.SlipActions
+import app.spillway.design.components.SlipTitle
+import app.spillway.design.components.Tone
+import app.spillway.design.components.TrackEvent
+import app.spillway.design.components.TrackRow
+import app.spillway.design.components.TrackState
+import app.spillway.design.icons.RelayIcons
+import app.spillway.design.tokens.Grid
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
-/** Opened from a card or a notification. Shows everything about one occurrence and its task. */
+/** One slip in full: every field with its origin, the actions, the original words and the delivery history. */
 @Composable
 fun TaskDetailScreen(nav: NavController, occurrenceId: String) {
     val graph = LocalGraph.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
-    val actions = remember { Actions(scope, snackbar, graph) }
+    val haptics = Relay.haptics
+    val reduced = Relay.motion.reduced
+    val actions = remember(haptics, reduced) { DeskActions(scope, snackbar, graph, haptics, reduced) }
     val settings by graph.settings.flow.collectAsStateWithLifecycle()
 
     val initial by produceState<TaskItem?>(null, occurrenceId) { value = graph.tasks.item(occurrenceId) }
@@ -75,106 +89,132 @@ fun TaskDetailScreen(nav: NavController, occurrenceId: String) {
     val openOcc = live?.second?.firstOrNull { !it.status.isTerminal }
     val now = Instant.now(); val zone = ZoneId.systemDefault()
 
-    Scaffold(topBar = { BackBar(task?.title ?: "Task", nav) }, snackbarHost = { SnackbarHost(snackbar) }) { pad ->
-        if (task == null || occ == null) {
-            Note(if (initial == null) "Loading…" else "This task no longer exists.", Modifier.padding(pad).padding(24.dp))
-            return@Scaffold
-        }
-        val item = TaskItem(task, occ, null, null)
-        LazyColumn(Modifier.padding(pad), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(task.title, style = MaterialTheme.typography.headlineSmall)
-                    task.notes?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-                    Note(statusLine(occ.status))
-                    cardMeta(item, now, zone).forEach { Note(it) }
-                    Note("Reminders " + Format.interval(task.reminder.interval) + if (task.reminder.respectQuietHours) ", waking hours only" else "")
-                    Note("Assigned to " + if (occ.assignee == app.spillway.core.model.Assignee.AI) "AI" else "you")
-                    if (occ.id != openOcc?.id && openOcc != null) TextButton(onClick = { nav.navigate("occ/${openOcc.id}") }) { Text("Open the current occurrence") }
-                }
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
+            BackBar(if (task?.recurrence != null) "Standing order" else "Dispatch slip", nav, ref = occ?.let { refNumberFor(it.id) })
+            if (task == null || occ == null) {
+                Note(if (initial == null) "Loading…" else "This slip no longer exists.", Modifier.padding(Grid.x6))
+                return@Column
             }
-            if (!occ.status.isTerminal && occ.status != OccurrenceStatus.AI_WORKING) item {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (occ.status == OccurrenceStatus.OPEN) FilledTonalButton(onClick = { actions.run(item, TaskAction.Start) }) { Text("I'll do it now") }
-                    FilledTonalButton(onClick = { actions.run(item, TaskAction.Done) }) { Text("Done") }
-                    OutlinedButton(onClick = { actions.run(item, TaskAction.Later) }) { Text("Later") }
-                    androidx.compose.foundation.layout.Box {
-                        OutlinedButton(onClick = { skipMenu = true }) { Text("Skip ahead…") }
-                        DropdownMenu(skipMenu, { skipMenu = false }) {
-                            DropdownMenuItem({ Text("Default (" + skipLabel(settings.reminders.skipAhead.targetFor(task.reminder.interval)) + ")") }, { skipMenu = false; actions.run(item, TaskAction.SkipAhead()) })
-                            listOf(SkipTarget.Hours(3), SkipTarget.TomorrowMorning, SkipTarget.Days(3), SkipTarget.Days(7)).forEach { t ->
-                                DropdownMenuItem({ Text(skipLabel(t)) }, { skipMenu = false; actions.run(item, TaskAction.SkipAhead(t)) })
+            val item = TaskItem(task, occ, null, null)
+            val actionable = !occ.status.isTerminal && occ.status != OccurrenceStatus.AI_WORKING
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = Grid.gutter, end = Grid.gutter, top = Grid.x2, bottom = Grid.x16), verticalArrangement = Arrangement.spacedBy(Grid.x3)) {
+                item(key = "slip") {
+                    Box {
+                        DispatchSlip(
+                            kind = statusLine(occ.status), ref = item.ref(),
+                            tone = if (occ.status == OccurrenceStatus.AI_WORKING || occ.assignee == Assignee.AI) Tone.DELEGATION else null,
+                            status = { TaskStatusTag(item) },
+                            stub = if (!actionable) null else ({
+                                SlipActions {
+                                    RelayButton("Done", { actions.done(item) }, Modifier.weight(1f), ButtonKind.CONFIRM, RelayIcons.Check)
+                                    if (occ.status == OccurrenceStatus.OPEN) RelayButton("Start now", { actions.start(item) }, kind = ButtonKind.SECONDARY, icon = RelayIcons.Play)
+                                    RelayButton(if (occ.status == OccurrenceStatus.IN_PROGRESS) "Not now" else "Later", { actions.later(item) }, kind = ButtonKind.SECONDARY, icon = RelayIcons.Defer)
+                                    Box {
+                                        RelayButton("Skip ahead", { skipMenu = true }, kind = ButtonKind.SECONDARY, icon = RelayIcons.SkipAhead)
+                                        DropdownMenu(skipMenu, { skipMenu = false }) {
+                                            DropdownMenuItem({ Text("Default (" + skipLabel(settings.reminders.skipAhead.targetFor(task.reminder.interval)) + ")") }, { skipMenu = false; actions.skipAhead(item) })
+                                            listOf(SkipTarget.Hours(3), SkipTarget.TomorrowMorning, SkipTarget.Days(3), SkipTarget.Days(7)).forEach { t ->
+                                                DropdownMenuItem({ Text(skipLabel(t)) }, { skipMenu = false; actions.skipAhead(item, t) })
+                                            }
+                                        }
+                                    }
+                                    RelayButton("Remind me at…", { overrideOpen = true }, kind = ButtonKind.SECONDARY, icon = RelayIcons.Bell)
+                                    if (occ.status == OccurrenceStatus.OPEN) RelayButton("Forward to AI", { delegating = item }, kind = ButtonKind.DELEGATE, icon = RelayIcons.Forward)
+                                }
+                            }),
+                        ) {
+                            SlipTitle(task.title, maxLines = 6)
+                            task.notes?.let { Text(it, style = Relay.type.bodySmall, color = Relay.colors.ink) }
+                            TaskSlipFields(item, now, zone)
+                            FieldRow("Interval", Format.interval(task.reminder.interval).replaceFirstChar { it.uppercase() } + if (task.reminder.respectQuietHours) " · waking hours" else "", origin = task.reminder.provenance.origin())
+                            if (occ.assignee == Assignee.USER && occ.status != OccurrenceStatus.AI_WORKING) FieldRow("Owner", "You")
+                        }
+                        actions.stamps[occ.id]?.let { st -> ConfirmationStamp(st.text, Modifier.align(Alignment.TopEnd).padding(top = Grid.x10, end = Grid.x4), st.tone) }
+                    }
+                }
+                if (actionable) item(key = "rule") { MonoText("Later and Skip ahead move only the next notice. The deadline changes only if you edit it.") }
+                if (occ.id != openOcc?.id && openOcc != null) item(key = "current") {
+                    RelayButton("Open the current occurrence", { nav.navigate(Dest.occurrence(openOcc.id)) }, kind = ButtonKind.QUIET, icon = RelayIcons.Repeat)
+                }
+                if (occ.status == OccurrenceStatus.AI_WORKING) item(key = "fwd") {
+                    Notice("Notices are paused while the AI works on this, until it finishes or needs you.", tone = Tone.DELEGATION, title = "Forwarded",
+                        action = occ.activeJobId?.let { id -> { RelayButton("Open tracking", { nav.navigate(Dest.job(id)) }, kind = ButtonKind.QUIET, icon = RelayIcons.Dispatch) } })
+                }
+
+                item(key = "h-details") { SectionHeader("Details") }
+                item(key = "details") {
+                    val e = editing
+                    if (e == null) {
+                        SlipActions {
+                            RelayButton("Edit", { editing = task.fields() }, kind = ButtonKind.SECONDARY, icon = RelayIcons.Edit)
+                            RelayButton("Remove slip", { confirmArchive = true }, kind = ButtonKind.QUIET, icon = RelayIcons.Close)
+                        }
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(Grid.x2)) {
+                            TaskFieldsEditor(e, onChange = { editing = it }) { task.reminder }
+                            SlipActions {
+                                RelayButton("Save changes", {
+                                    val updated = task.withFields(e)
+                                    scope.launch {
+                                        if (updated.reminder != task.reminder) openOcc?.let { graph.tasks.act(it.id, TaskAction.ChangeInterval(updated.reminder)) }
+                                        graph.tasks.updateTask(updated)
+                                        editing = null
+                                    }
+                                }, Modifier.weight(1f), enabled = e.title.isNotBlank())
+                                RelayButton("Cancel", { editing = null }, kind = ButtonKind.QUIET)
                             }
                         }
                     }
-                    OutlinedButton(onClick = { overrideOpen = true }) { Text("Remind me at…") }
-                    if (occ.status == OccurrenceStatus.OPEN) OutlinedButton(onClick = { delegating = item }) { Text("Do with AI") }
                 }
-                Note("Later and Skip ahead move only the next reminder. The deadline never changes unless you edit it.", Modifier.padding(top = 4.dp))
-            }
-            if (occ.status == OccurrenceStatus.AI_WORKING) item {
-                Note("AI is working on this – reminders are paused until it finishes or needs you.")
-                occ.activeJobId?.let { id -> Button(onClick = { nav.navigate("job/$id") }) { Text("Open AI job") } }
-            }
 
-            item { SectionTitle("Details") }
-            item {
-                val e = editing
-                if (e == null) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { editing = task.fields() }) { Text("Edit") }
-                        OutlinedButton(onClick = { confirmArchive = true }) { Text("Remove task") }
-                    }
-                } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TaskFieldsEditor(e, onChange = { editing = it }) { task.reminder }
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = {
-                                val updated = task.withFields(e)
-                                scope.launch {
-                                    if (updated.reminder != task.reminder) openOcc?.let { graph.tasks.act(it.id, TaskAction.ChangeInterval(updated.reminder)) }
-                                    graph.tasks.updateTask(updated)
-                                    editing = null
-                                }
-                            }, enabled = e.title.isNotBlank()) { Text("Save changes") }
-                            TextButton(onClick = { editing = null }) { Text("Cancel") }
-                        }
-                    }
+                transcript?.let { t ->
+                    item(key = "h-said") { SectionHeader("What you said") }
+                    item(key = "said") { Text("“$t”", style = Relay.type.body, color = Relay.colors.inkMuted) }
                 }
-            }
 
-            transcript?.let { t ->
-                item { SectionTitle("What you said") }
-                item { Text("“$t”", style = MaterialTheme.typography.bodyMedium) }
+                item(key = "h-history") { SectionHeader("Delivery record") }
+                item(key = "counts") {
+                    val o = openOcc ?: occ
+                    MonoText("NOTICES ${o.reminderCount} · LATER ${o.snoozeCount} · SKIP AHEAD ${o.skipAheadCount}")
+                }
+                if (history.isEmpty()) item(key = "nohist") { MonoText("Nothing yet.") }
+                val sorted = history.sortedByDescending { it.at }
+                items(sorted.size, key = { "ev-" + sorted[it].id }) { i -> HistoryRow(sorted[i], now, zone, first = i == 0, last = i == sorted.lastIndex) }
             }
-
-            item { SectionTitle("History") }
-            item {
-                val o = openOcc ?: occ
-                Note("Later: ${o.snoozeCount} · Skip ahead: ${o.skipAheadCount} · Reminders sent: ${o.reminderCount}")
-            }
-            if (history.isEmpty()) item { Note("Nothing yet.") }
-            items(history.sortedByDescending { it.at }, key = { it.id }) { ev -> HistoryRow(ev, now, zone) }
         }
+        RelaySnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
 
-    if (overrideOpen && occ != null) {
-        val next = occ.nextReminderAt?.atZone(ZoneId.systemDefault())
+    if (overrideOpen && occ != null && task != null) {
+        val next = occ.nextReminderAt?.atZone(zone)
         PickDateTime(next?.toLocalDate(), next?.toLocalTime(), onDismiss = { overrideOpen = false }) { d, t ->
             overrideOpen = false
-            val at = ZonedDateTime.of(d, t, ZoneId.systemDefault()).toInstant()
-            actions.run(TaskItem(task!!, occ, null, null), TaskAction.OverrideNext(at))
+            actions.remindAt(TaskItem(task, occ, null, null), ZonedDateTime.of(d, t, zone).toInstant())
         }
     }
     if (confirmArchive && task != null) AlertDialog(
         onDismissRequest = { confirmArchive = false },
-        title = { Text("Remove this task?") },
-        text = { Text("Reminders stop and it leaves your lists. Its history is kept.") },
+        title = { Text("Remove this slip?") },
+        text = { Text("Notices stop and it leaves your lists. Its record is kept.") },
         confirmButton = { TextButton(onClick = { confirmArchive = false; scope.launch { graph.tasks.archiveTask(task.id); nav.popBackStack() } }) { Text("Remove") } },
         dismissButton = { TextButton(onClick = { confirmArchive = false }) { Text("Keep") } },
     )
-    delegating?.let { DelegateSheet(it, onDismiss = { delegating = null }, onStarted = { jobId -> delegating = null; nav.navigate("job/$jobId") }, nav = nav) }
+    delegating?.let { d ->
+        DelegateSheet(d, onDismiss = { delegating = null }, onStarted = { jobId -> delegating = null; actions.forwarded(d); nav.navigate(Dest.job(jobId)) }, nav = nav)
+    }
     LaunchedEffect(Unit) { graph.notifier.cancelTask(occurrenceId) }
+}
+
+private fun refNumberFor(occurrenceId: String) = app.spillway.design.components.refNumber('D', occurrenceId)
+
+private fun historyState(t: EventType) = when (t) {
+    EventType.COMPLETED -> TrackState.VERIFIED
+    EventType.AI_FAILED -> TrackState.FAILED
+    EventType.AI_NEEDS_INPUT -> TrackState.AWAITING_YOU
+    EventType.CREATED, EventType.EDITED, EventType.STARTED, EventType.SNOOZED, EventType.SKIPPED_AHEAD,
+    EventType.OVERRIDE_SET, EventType.UNDONE, EventType.REOPENED, EventType.CANCELLED, EventType.REMINDER_INTERVAL_CHANGED -> TrackState.YOU
+    else -> TrackState.NOTE
 }
 
 fun skipLabel(t: SkipTarget) = when (t) {
@@ -193,12 +233,12 @@ private fun statusLine(s: OccurrenceStatus) = when (s) {
 }
 
 @Composable
-private fun HistoryRow(ev: TaskEvent, now: Instant, zone: ZoneId) {
+private fun HistoryRow(ev: TaskEvent, now: Instant, zone: ZoneId, first: Boolean, last: Boolean) {
     val label = when (ev.type) {
         EventType.CREATED -> "Created"
-        EventType.REMINDED -> "Reminded"
-        EventType.SNOOZED -> "Later"
-        EventType.SKIPPED_AHEAD -> "Skipped ahead"
+        EventType.REMINDED -> "Notice delivered"
+        EventType.SNOOZED -> "Deferred (Later)"
+        EventType.SKIPPED_AHEAD -> "Deferred (Skip ahead)"
         EventType.OVERRIDE_SET -> "Next reminder set by you"
         EventType.STARTED -> "Started"
         EventType.COMPLETED -> "Done"
@@ -206,18 +246,15 @@ private fun HistoryRow(ev: TaskEvent, now: Instant, zone: ZoneId) {
         EventType.MISSED -> "Passed without being done"
         EventType.CANCELLED -> "Removed"
         EventType.UNDONE -> "Undone"
-        EventType.DELEGATED_TO_AI -> "Handed to AI"
+        EventType.DELEGATED_TO_AI -> "Forwarded to AI"
         EventType.AI_NEEDS_INPUT -> "AI needs your input"
         EventType.AI_FAILED -> "AI couldn't finish"
-        EventType.AI_COMPLETED -> "AI finished (verified)"
+        EventType.AI_COMPLETED -> "Forwarded work returned"
         EventType.AI_CANCELLED -> "AI job cancelled"
         EventType.EDITED -> "Edited"
         EventType.REMINDER_INTERVAL_CHANGED -> "Reminder frequency changed"
         EventType.DEFERRED_BY_QUIET_HOURS -> "Held until waking hours"
     }
-    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Text(label + " · " + Format.whenShort(ev.at, now, zone), style = MaterialTheme.typography.bodyMedium)
-        val extra = listOfNotNull(ev.detail, ev.newReminderAt?.let { "next reminder " + Format.whenShort(it, now, zone) }).joinToString(" · ")
-        if (extra.isNotEmpty()) Note(extra)
-    }
+    val extra = listOfNotNull(ev.detail, ev.newReminderAt?.let { "next notice " + Format.whenShort(it, now, zone) }).joinToString(" · ")
+    TrackRow(TrackEvent(Format.whenShort(ev.at, now, zone), label, historyState(ev.type), extra.ifEmpty { null }), first = first, last = last)
 }

@@ -95,6 +95,7 @@ ksp {
 
 dependencies {
     implementation(project(":core"))
+    implementation(project(":design"))
 
     val composeBom = platform("androidx.compose:compose-bom:2025.09.00")
     implementation(composeBom)

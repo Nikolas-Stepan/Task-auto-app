@@ -14,6 +14,12 @@ unless you hand a task to an AI provider you configured.
 > built and tested. The Android module is complete source, but it could not be compiled in the environment it
 > was written in.
 
+**Design: Relay.** The interface is modelled on a mid-century postal dispatch office: spoken thoughts arrive as
+*incoming dispatches*, tasks are *dispatch slips*, reminders are *redelivery notices*, and AI work is *forwarded*
+and tracked step by step until a *confirmation receipt* comes back. Navigation has four destinations: Desk,
+Schedule, Dispatch and Archive. See [docs/DESIGN.md](docs/DESIGN.md) and the rendered sheets in
+[docs/design/](docs/design/).
+
 ## What it does
 
 **Capture**
@@ -29,9 +35,11 @@ unless you hand a task to an AI provider you configured.
   stay empty, and ambiguities become questions.
 
 **Tasks**
-- Tabs: Today · Upcoming · Recurring · In progress · AI jobs · Completed, plus a "waiting for you" queue.
-- Swipe right means **I'll do it now**: the task moves to in progress, with Done and Undo. Swipe left means
-  **Later**, with Undo. Every gesture also has a button and an accessibility action.
+- **Desk** (redelivered, in hand, today) · **Schedule** (upcoming, deferred, standing orders) · **Dispatch** (AI
+  jobs) · **Archive** (filed slips, receipts, transcripts). The capture key is in the middle of the bar.
+- Swipe right means **Start now**: the slip moves to in hand. Swipe left means **Later**: the slip is stamped
+  with its redelivery time and moves back into the queue. Done stamps the slip before it is filed. Every gesture
+  also has a button, an accessibility action and Undo.
 - **Skip ahead** uses presets you can change: by default, short intervals go to tomorrow morning, daily ones to
   3 days later and weekly ones to 1 week later.
 - Each card shows the next reminder, the deadline, the Later and Skip-ahead counts (kept separately), time since
@@ -43,10 +51,10 @@ unless you hand a task to an AI provider you configured.
 - Each occurrence of a recurring task is independent. Missed ones never pile up into a backlog.
 - Reminders respect quiet hours, time zones and DST, survive reboots and process death, and are honest about
   Android's timing limits.
-- Notifications are grouped, with four actions: Doing now / Later / Skip ahead / Done. Tapping one opens the
-  task.
+- Notifications are grouped, with four actions: Done / Later / Skip ahead / Start now, and the slip's reference
+  number. Tapping one opens the slip.
 
-**Widgets**: Quick capture · Next task (Done / Later) · Today count with upcoming tasks. All are buttons; there
+**Widgets**: Capture key · Next slip (Done / Later) · Desk count with upcoming slips. All are buttons; there
 are no fake swipes.
 
 **AI jobs** ([docs/AGENT.md](docs/AGENT.md))
@@ -66,10 +74,13 @@ are no fake swipes.
 
 ```
 core/      Pure Kotlin/JVM: domain model, reminder engine, extraction, decision model, model
-           downloader, agent runner, providers, policy. 72 unit tests.
+           downloader, agent runner, providers, policy. 73 unit tests.
+design/    Relay design system: tokens, fonts, icons and Compose components (no app logic).
+design-preview/  JVM-only renderer and contrast tests for the design system (built with -PdesignPreview=true).
 app/       Android app: Compose UI, Room, alarms, notifications, widgets, model manager, platform tools.
 app/src/main/cpp/  JNI bridges for whisper.cpp and llama.cpp (built with the NDK via CMake).
-tools/     make_test_gguf.py – builds a tiny random-weight Qwen3 GGUF for native tests.
+tools/     make_test_gguf.py – builds a tiny random-weight Qwen3 GGUF for native tests;
+           androidx-collection/ – builds androidx.collection from source for the desktop preview.
 docs/      Setup, reminder semantics, models, AI agent and security, status.
 config/    spillway-config.example.json – the settings structure, with no secrets.
 ```

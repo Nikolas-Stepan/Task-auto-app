@@ -118,7 +118,7 @@ private fun ModelCard(
             spec.notes?.let { Note(it) }
             when (state) {
                 null -> Note("Checking…")
-                is ModelState.Unsupported -> Note("Not supported on this phone: ${state.reason}", color = MaterialTheme.colorScheme.tertiary)
+                is ModelState.Unsupported -> Note("Not supported on this phone: ${state.reason}", attention = true)
                 is ModelState.NotInstalled -> {
                     Text("Not installed", style = MaterialTheme.typography.labelLarge)
                     Button(onClick = onDownload) { Text(if (state.partialBytes > 0) "Resume (${size(state.partialBytes)} done)" else "Download") }

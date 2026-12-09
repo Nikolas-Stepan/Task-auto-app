@@ -1,4 +1,6 @@
+<!-- A slip: flat raised paper, hairline rule, 4dp radius (launchers may clip further). -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
     <solid android:color="@color/widget_bg" />
-    <corners android:radius="24dp" />
+    <stroke android:width="1dp" android:color="@color/widget_rule" />
+    <corners android:radius="4dp" />
 </shape>

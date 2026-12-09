@@ -72,7 +72,7 @@ fun ProvidersScreen(nav: NavController) {
                         Text(p.displayName + if (p.id == s.defaultProviderId) " · default" else "", style = MaterialTheme.typography.titleMedium)
                         Note("${kindLabel(p.kind)} · model ${p.model}" + (p.baseUrl?.let { " · $it" } ?: ""))
                         Note(p.billingLabel)
-                        Note(if (hasKey) "Key saved (…${hint ?: ""})" else "No key saved", color = if (hasKey) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.tertiary)
+                        Note(if (hasKey) "Key saved (…${hint ?: ""})" else "No key saved", attention = !hasKey)
                         if (p.kind == ProviderKind.ANTHROPIC) ToggleRow("Server-side refusal fallback (same key and billing)", s.anthropicRefusalFallback) { v ->
                             graph.settings.update { it.copy(anthropicRefusalFallback = v) }
                         }

@@ -41,7 +41,7 @@ import app.spillway.core.agent.PrivacyDisclosure
 import app.spillway.data.TaskItem
 import kotlinx.coroutines.launch
 
-private fun outcomeLabel(o: OutcomeKind) = when (o) {
+private fun outcomeChoice(o: OutcomeKind) = when (o) {
     OutcomeKind.RESEARCH_PLAN -> "Research and suggest a plan"
     OutcomeKind.SEND_MESSAGE -> "Write (and, with your OK, send) a message"
     OutcomeKind.CALENDAR_EVENT -> "Put it in the calendar"
@@ -129,12 +129,12 @@ fun DelegateSheet(item: TaskItem, onDismiss: () -> Unit, onStarted: (String) -> 
                     }
                 }
             }
-            if (provider != null && !hasKey) Note("No API key saved for ${provider.displayName}. Add it in Settings → AI providers.", color = MaterialTheme.colorScheme.tertiary)
+            if (provider != null && !hasKey) Note("No API key saved for ${provider.displayName}. Add it in Settings → AI providers.", attention = true)
 
             Text("What should it do?", style = MaterialTheme.typography.titleSmall)
             OutcomeKind.entries.forEach { o ->
                 Row(Modifier.fillMaxWidth().selectable(o == outcome, role = Role.RadioButton) { outcome = o }, verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(o == outcome, onClick = null); Text(outcomeLabel(o), Modifier.padding(start = 8.dp))
+                    RadioButton(o == outcome, onClick = null); Text(outcomeChoice(o), Modifier.padding(start = 8.dp))
                 }
             }
             OutlinedTextField(extra, { extra = it }, Modifier.fillMaxWidth(), label = { Text("Anything else it should know? (optional)") })

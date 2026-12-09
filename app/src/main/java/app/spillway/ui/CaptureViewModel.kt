@@ -126,7 +126,12 @@ class CaptureViewModel(app: Application) : AndroidViewModel(app) {
 
     fun updateDraft(d: DraftTask) = _ui.update { s -> s.copy(drafts = s.drafts.map { if (it.localId == d.localId) d else it }) }
     fun removeDraft(id: String) = _ui.update { s -> s.copy(drafts = s.drafts.filterNot { it.localId == id }) }
-    fun addBlankDraft() = _ui.update { s -> s.copy(drafts = s.drafts + DraftTask(UUID.randomUUID().toString(), "", sourceText = "")) }
+    /** Adds an empty slip and returns its id (so the screen can open it for editing). */
+    fun addBlankDraft(): String {
+        val id = UUID.randomUUID().toString()
+        _ui.update { s -> s.copy(drafts = s.drafts + DraftTask(id, "", sourceText = "")) }
+        return id
+    }
 
     fun save(onSaved: () -> Unit) {
         val s = _ui.value

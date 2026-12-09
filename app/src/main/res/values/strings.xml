@@ -2,14 +2,20 @@
 <resources>
     <string name="app_name">Spillway</string>
     <string name="widget_capture">Spillway – capture</string>
-    <string name="widget_next">Spillway – next task</string>
-    <string name="widget_today">Spillway – today</string>
-    <string name="widget_capture_desc">One tap to speak a brain dump</string>
-    <string name="widget_next_desc">Your next task with Done and Later</string>
-    <string name="widget_today_desc">How many tasks today, and what is coming up</string>
-    <string name="capture">Capture</string>
+    <string name="widget_next">Spillway – next slip</string>
+    <string name="widget_today">Spillway – desk</string>
+    <string name="widget_capture_desc">One key to dictate an incoming dispatch</string>
+    <string name="widget_next_desc">Your next slip with Done and Later</string>
+    <string name="widget_today_desc">Today\'s count, a capture key and the next slips</string>
+    <string name="capture">Dictate</string>
+    <string name="capture_desc">Dictate a new dispatch</string>
+    <string name="capture_meta">Incoming dispatch</string>
+    <string name="next_label">Next slip</string>
+    <string name="desk_label">Desk</string>
+    <string name="skip_ahead">Skip ahead</string>
+    <string name="start_now">Start now</string>
     <string name="done">Done</string>
     <string name="later">Later</string>
-    <string name="nothing_due">Nothing waiting. Nice.</string>
+    <string name="nothing_due">Nothing waiting on the desk.</string>
     <string name="today_count">%1$d today</string>
 </resources>

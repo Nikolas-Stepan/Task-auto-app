@@ -3,157 +3,170 @@ package app.spillway.ui
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Mic
-import androidx.compose.material.icons.outlined.Stop
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import app.spillway.core.capture.Stage
+import app.spillway.design.Relay
+import app.spillway.design.components.ButtonKind
+import app.spillway.design.components.DeckState
+import app.spillway.design.components.DictationDeck
+import app.spillway.design.components.MonoLabel
+import app.spillway.design.components.MonoText
+import app.spillway.design.components.Notice
+import app.spillway.design.components.RelayButton
+import app.spillway.design.components.SlipActions
+import app.spillway.design.components.Tone
+import app.spillway.design.icons.RelayIcons
+import app.spillway.design.tokens.Grid
+import app.spillway.design.tokens.Radii
+import kotlinx.coroutines.delay
 
 /**
- * Brain dump: record → (transcribe) → edit transcript → extract. Typing is always possible,
- * so the screen works with no model installed at all.
+ * The dictation deck: record → (transcribe on the phone) → correct the transcript → make slips.
+ * Typing is always available, so capture works with no speech model installed.
  */
 @Composable
 fun CaptureScreen(nav: NavController, vm: CaptureViewModel, autoStart: Boolean) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val level by vm.audio.level.collectAsStateWithLifecycle()
-    val seconds by vm.audio.seconds.collectAsStateWithLifecycle()
+    val currentLevel by rememberUpdatedState(level)
     var askedAuto by rememberSaveable { mutableStateOf(false) }
     var permissionDenied by remember { mutableStateOf(false) }
+    var typing by rememberSaveable { mutableStateOf(false) }
+    val haptics = Relay.haptics
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         permissionDenied = !granted
-        if (granted) vm.startRecording()
+        if (granted && vm.startRecording()) haptics.confirm()
     }
-    fun record() { if (vm.audio.hasPermission()) vm.startRecording() else permission.launch(Manifest.permission.RECORD_AUDIO) }
+    fun record() {
+        if (vm.audio.hasPermission()) { if (vm.startRecording()) haptics.confirm() } else permission.launch(Manifest.permission.RECORD_AUDIO)
+    }
+    fun stop() { haptics.tick(); vm.stopRecording() }
 
+    // Counter and waveform: a local clock while recording (works for both Whisper and the system
+    // recogniser) and a rolling window of input levels.
+    var elapsed by remember { mutableLongStateOf(0L) }
+    val levels = remember { mutableStateListOf<Float>() }
+    LaunchedEffect(ui.phase) {
+        if (ui.phase != CapturePhase.RECORDING) return@LaunchedEffect
+        val start = System.currentTimeMillis(); levels.clear()
+        while (true) {
+            elapsed = System.currentTimeMillis() - start
+            levels.add(currentLevel.coerceIn(0f, 1f)); if (levels.size > 120) levels.removeAt(0)
+            delay(50)
+        }
+    }
     LaunchedEffect(autoStart) {
         if (autoStart && !askedAuto && ui.phase == CapturePhase.IDLE) { askedAuto = true; record() }
     }
 
-    Scaffold(topBar = {
-        BackBar("Brain dump", nav) {
-            if (ui.phase != CapturePhase.IDLE || ui.transcript.isNotEmpty()) TextButton(onClick = { vm.reset() }) { Text("Start over") }
+    val deck = when (ui.phase) {
+        CapturePhase.RECORDING -> DeckState.RECORDING
+        CapturePhase.TRANSCRIBING, CapturePhase.EXTRACTING -> DeckState.PROCESSING
+        else -> DeckState.READY
+    }
+    val status = when (ui.phase) {
+        CapturePhase.RECORDING -> if (ui.usingSystemRecognizer) "Listening" else "Recording"
+        CapturePhase.TRANSCRIBING -> "Transcribing on this phone"
+        CapturePhase.EXTRACTING -> if (ui.stage == Stage.DECIDING) "Suggesting reminders" else "Sorting into slips"
+        else -> if (ui.transcript.isNotBlank()) "Ready – check the transcript" else "Ready"
+    }
+    val hasText = ui.transcript.isNotBlank()
+
+    Column(Modifier.fillMaxSize().imePadding()) {
+        BackBar("Incoming dispatch", nav) {
+            if (ui.phase != CapturePhase.IDLE || hasText) RelayButton("Start over", { vm.reset(); elapsed = 0; levels.clear() }, kind = ButtonKind.QUIET)
         }
-    }) { pad ->
         Column(
-            Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Grid.gutter, vertical = Grid.x3),
+            verticalArrangement = Arrangement.spacedBy(Grid.x4),
         ) {
-            when (ui.phase) {
-                CapturePhase.IDLE -> {
-                    Note("Say everything on your mind. Spillway splits it into tasks you can review before anything is saved.")
-                    RecordButton(recording = false, level = 0f, onClick = ::record)
-                    engineLine(vm)?.let { Note(it) }
-                    if (permissionDenied) Note("Microphone access was denied. You can still type below, or allow it in system settings.", color = MaterialTheme.colorScheme.tertiary)
-                    TranscriptEditor(ui.transcript, vm::editTranscript, label = "…or type here")
-                }
-                CapturePhase.RECORDING -> {
-                    Text(
-                        if (ui.usingSystemRecognizer) "Listening (Android on-device recogniser)" else "Recording · %d:%02d".format(seconds / 60, seconds % 60),
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                    )
-                    RecordButton(recording = true, level = level, onClick = { vm.stopRecording() })
-                    if (ui.usingSystemRecognizer && ui.partial.isNotBlank()) Note(ui.partial)
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Button(onClick = { vm.stopRecording() }) { Icon(Icons.Outlined.Stop, null); Spacer(Modifier.size(6.dp)); Text("Stop") }
-                        OutlinedButton(onClick = { vm.cancel() }) { Icon(Icons.Outlined.Close, null); Spacer(Modifier.size(6.dp)); Text("Cancel") }
-                    }
-                    Note("Cancel throws the recording away. Audio is never uploaded.")
-                }
-                CapturePhase.TRANSCRIBING -> Working("Transcribing on this phone…", "Only one model is loaded at a time, so this can take a moment.") { vm.cancel() }
-                CapturePhase.EXTRACTING -> Working(
-                    when (ui.stage) { Stage.DECIDING -> "Suggesting reminders…"; else -> "Finding the tasks…" },
-                    "Nothing is saved until you confirm the cards.",
-                ) { vm.cancel() }
-                CapturePhase.EDITING, CapturePhase.REVIEW, CapturePhase.SAVED -> {
-                    ui.sttEngine?.let { Note("Transcribed with $it. Edit anything it got wrong – the original is kept with the tasks.") }
-                    TranscriptEditor(ui.transcript, vm::editTranscript, label = "Transcript")
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Button(onClick = { vm.extract { nav.navigate("review") } }, enabled = ui.transcript.isNotBlank()) { Text("Make tasks") }
-                        OutlinedButton(onClick = { vm.reset(); record() }) { Icon(Icons.Outlined.Mic, null); Spacer(Modifier.size(6.dp)); Text("Record again") }
-                    }
+            DictationDeck(
+                state = deck, elapsedMs = elapsed, levels = levels, status = status,
+                onRecord = { typing = false; record() }, onStop = ::stop,
+                engine = engineLine(vm, ui.usingSystemRecognizer, ui.sttEngine),
+                onCancel = if (deck == DeckState.READY) null else ({ vm.cancel() }),
+                secondaryKey = if (deck == DeckState.READY && !hasText && !typing) ({
+                    RelayButton("Type instead", { typing = true }, kind = ButtonKind.SECONDARY, icon = RelayIcons.Keyboard)
+                }) else null,
+            )
+
+            if (ui.phase == CapturePhase.RECORDING) {
+                if (ui.usingSystemRecognizer && ui.partial.isNotBlank()) Text(ui.partial, style = Relay.type.body, color = Relay.colors.inkMuted, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                MonoText("Cancel discards the recording. Audio never leaves this phone.")
+            }
+            if (ui.phase == CapturePhase.TRANSCRIBING) MonoText("One model is loaded at a time, so this can take a moment.")
+            if (ui.phase == CapturePhase.EXTRACTING) MonoText("Nothing is filed until you check the slips.")
+            if (permissionDenied) Notice("Microphone access was denied. You can type instead, or allow it in system settings.", tone = Tone.SIGNAL, title = "Microphone")
+
+            if (deck == DeckState.READY && (hasText || typing)) {
+                TranscriptEditor(
+                    ui.transcript, vm::editTranscript,
+                    label = when { ui.sttEngine != null -> "Transcript"; else -> "Dictate by typing" },
+                    autoFocus = typing && !hasText,
+                )
+                ui.sttEngine?.let { MonoText("Heard with $it. Correct anything it got wrong – the original is kept in Archive.") }
+                SlipActions {
+                    RelayButton("Make slips", { vm.extract { nav.navigate("review") } }, Modifier.weight(1f), enabled = hasText, icon = RelayIcons.Receipt)
+                    RelayButton("Record again", { vm.reset(); elapsed = 0; record() }, kind = ButtonKind.SECONDARY, icon = RelayIcons.Mic)
                 }
             }
-            ui.message?.let { Note(it, color = MaterialTheme.colorScheme.tertiary, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+            ui.message?.let { Notice(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, tone = Tone.SIGNAL) }
         }
     }
 }
 
-private fun engineLine(vm: CaptureViewModel): String? = when {
-    vm.speechEngineReady() -> "Speech is transcribed on this phone with Whisper."
-    vm.systemRecognizerAvailable() -> "No Whisper model installed – Android's on-device recogniser will be used (labelled on the result)."
-    else -> "No speech model installed. Typing works; Whisper can be downloaded in Settings → Models."
+private fun engineLine(vm: CaptureViewModel, system: Boolean, used: String?): String = when {
+    used != null -> used
+    system -> "Android on-device recogniser"
+    vm.speechEngineReady() -> "Whisper · on this phone"
+    vm.systemRecognizerAvailable() -> "Android on-device recogniser"
+    else -> "No speech model – type, or install Whisper in Settings"
 }
 
 @Composable
-private fun RecordButton(recording: Boolean, level: Float, onClick: () -> Unit) {
-    val ring by animateFloatAsState(if (recording && !reduceMotion()) 1f + level.coerceIn(0f, 1f) * 0.35f else 1f, label = "level")
-    Box(Modifier.fillMaxWidth().height(180.dp), contentAlignment = Alignment.Center) {
-        if (recording) Box(Modifier.size((112 * ring).dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)))
-        FilledIconButton(
-            onClick = onClick,
-            modifier = Modifier.size(96.dp).semantics { contentDescription = if (recording) "Stop recording" else "Start recording" },
-            colors = IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.primary),
-        ) { Icon(if (recording) Icons.Outlined.Stop else Icons.Outlined.Mic, null, Modifier.size(40.dp)) }
-    }
-}
-
-@Composable
-private fun TranscriptEditor(text: String, onChange: (String) -> Unit, label: String) {
-    OutlinedTextField(text, onChange, Modifier.fillMaxWidth().heightIn(min = 160.dp), label = { Text(label) })
-}
-
-@Composable
-private fun Working(title: String, note: String, onCancel: () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        CircularProgressIndicator()
-        Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-        Note(note)
-        TextButton(onClick = onCancel) { Text("Cancel") }
+private fun TranscriptEditor(text: String, onChange: (String) -> Unit, label: String, autoFocus: Boolean) {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(autoFocus) { if (autoFocus) runCatching { focus.requestFocus() } }
+    val c = Relay.colors
+    Column(verticalArrangement = Arrangement.spacedBy(Grid.x1)) {
+        MonoLabel(label)
+        OutlinedTextField(
+            text, onChange, Modifier.fillMaxWidth().heightIn(min = 160.dp).focusRequester(focus),
+            textStyle = Relay.type.body, shape = Radii.slip,
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = c.paperRaised, unfocusedContainerColor = c.paperRaised,
+                focusedBorderColor = c.ink, unfocusedBorderColor = c.edge, cursorColor = c.ink,
+            ),
+        )
     }
 }

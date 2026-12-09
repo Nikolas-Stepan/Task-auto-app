@@ -13,6 +13,7 @@ import app.spillway.core.model.OccurrenceStatus
 import app.spillway.core.reminder.TaskView
 import app.spillway.data.Format
 import app.spillway.data.TaskItem
+import app.spillway.design.components.refNumber
 import app.spillway.notifications.Notifier
 import app.spillway.reminders.ActionReceiver
 import app.spillway.ui.MainActivity
@@ -69,18 +70,20 @@ object WidgetUpdater {
 
     private fun meta(item: TaskItem, now: Instant, zone: ZoneId): String = listOfNotNull(
         item.dueAt?.let { "due " + Format.whenShort(it, now, zone) },
-        item.occurrence.nextReminderAt?.let { "reminder " + Format.whenShort(it, now, zone) },
+        item.occurrence.nextReminderAt?.let { "notice " + Format.whenShort(it, now, zone) },
     ).joinToString(" · ")
 
     fun nextViews(context: Context, item: TaskItem?, now: Instant, zone: ZoneId) = RemoteViews(context.packageName, R.layout.widget_next).apply {
         if (item == null) {
             setTextViewText(R.id.next_title, context.getString(R.string.nothing_due))
             setTextViewText(R.id.next_meta, "")
+            setTextViewText(R.id.next_ref, "")
             setViewVisibility(R.id.next_actions, android.view.View.GONE)
             setOnClickPendingIntent(R.id.widget_root, capture(context))
         } else {
             setTextViewText(R.id.next_title, item.task.title)
             setTextViewText(R.id.next_meta, meta(item, now, zone))
+            setTextViewText(R.id.next_ref, refNumber('D', item.occurrence.id))
             setViewVisibility(R.id.next_actions, android.view.View.VISIBLE)
             setOnClickPendingIntent(R.id.next_done, action(context, item, ActionReceiver.DONE))
             setOnClickPendingIntent(R.id.next_later, action(context, item, ActionReceiver.LATER))

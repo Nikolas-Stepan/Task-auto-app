@@ -1,96 +1,153 @@
 package app.spillway.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
+import app.spillway.core.extract.DraftTask
 import app.spillway.core.extract.ExtractorKind
+import app.spillway.data.Format
+import app.spillway.design.Relay
+import app.spillway.design.components.ButtonKind
+import app.spillway.design.components.DispatchSlip
+import app.spillway.design.components.FieldRow
+import app.spillway.design.components.Hairline
+import app.spillway.design.components.MonoLabel
+import app.spillway.design.components.MonoText
+import app.spillway.design.components.Notice
+import app.spillway.design.components.Origin
+import app.spillway.design.components.OriginMark
+import app.spillway.design.components.RelayButton
+import app.spillway.design.components.SlipActions
+import app.spillway.design.components.SlipTitle
+import app.spillway.design.components.StatusTag
+import app.spillway.design.components.Tone
+import app.spillway.design.icons.RelayIcons
+import app.spillway.design.tokens.Grid
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 
-/** Editable task cards. Nothing is stored until "Save". The original transcript is kept with the tasks. */
+/**
+ * The sorting table: one editable slip per task the model found. Each value shows where it came from –
+ * your words (solid), a suggestion (dashed) or a default (plain). Nothing is stored until "File".
+ */
 @Composable
 fun ReviewScreen(nav: NavController, vm: CaptureViewModel) {
     val graph = LocalGraph.current
     val ui by vm.ui.collectAsStateWithLifecycle()
     var showTranscript by rememberSaveable { mutableStateOf(false) }
+    val editing = remember { mutableStateMapOf<String, Boolean>() }
     val outcome = ui.outcome
+    val zone = ZoneId.systemDefault()
+    val count = ui.drafts.count { it.title.isNotBlank() }
+    val saved = ui.phase == CapturePhase.SAVED
 
-    Scaffold(
-        topBar = { BackBar("Review tasks", nav) },
-        bottomBar = {
-            Surface(tonalElevation = 3.dp) {
-                Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedButton(onClick = { vm.addBlankDraft() }) { Icon(Icons.Outlined.Add, null); Text(" Add task") }
-                    val count = ui.drafts.count { it.title.isNotBlank() }
-                    Button(
-                        onClick = { vm.save { nav.popBackStack("home", inclusive = false) } },
-                        enabled = count > 0 && ui.phase != CapturePhase.SAVED,
-                        modifier = Modifier.weight(1f),
-                    ) { Text(if (count == 1) "Save 1 task" else "Save $count tasks") }
-                }
-            }
-        },
-    ) { pad ->
-        LazyColumn(Modifier.padding(pad), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(Modifier.fillMaxSize()) {
+        BackBar("Sort the slips", nav)
+        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(Grid.gutter), verticalArrangement = Arrangement.spacedBy(Grid.x3)) {
+            item(key = "about") {
+                Column(verticalArrangement = Arrangement.spacedBy(Grid.x2)) {
                     outcome?.extraction?.extractor?.let { ex ->
-                        Note(
-                            if (ex.kind == ExtractorKind.LOCAL_LLM) "Split on this phone by ${ex.label}."
-                            else "Split by the basic rule-based parser (${ex.label}). Check the cards carefully.",
-                        )
+                        MonoText(if (ex.kind == ExtractorKind.LOCAL_LLM) "Sorted on this phone · ${ex.label}" else "Sorted by the basic rule parser · ${ex.label}")
                     }
-                    outcome?.decisionEngine?.let { Note("Reminder suggestions: ${it.displayName}.") }
-                    outcome?.notices?.forEach { Note(it, color = MaterialTheme.colorScheme.tertiary) }
-                    outcome?.extraction?.warnings?.forEach { Note(it, color = MaterialTheme.colorScheme.tertiary) }
-                    Note("“you said” = taken from your words. “suggested” = a guess you can change. Nothing was invented for blanks.")
-                    TextButton(onClick = { showTranscript = !showTranscript }) { Text(if (showTranscript) "Hide transcript" else "Show transcript") }
-                    if (showTranscript) Text(ui.transcript, style = MaterialTheme.typography.bodyMedium)
+                    outcome?.decisionEngine?.let { MonoText("Reminder suggestions · ${it.displayName}") }
+                    if (outcome?.extraction?.extractor?.kind == ExtractorKind.RULES) Notice("The rule parser is literal. Check each slip carefully.", tone = Tone.SIGNAL)
+                    outcome?.notices?.forEach { Notice(it, tone = Tone.SIGNAL) }
+                    outcome?.extraction?.warnings?.forEach { Notice(it, tone = Tone.SIGNAL) }
+                    OriginLegend()
+                    RelayButton(if (showTranscript) "Hide transcript" else "Show transcript", { showTranscript = !showTranscript }, kind = ButtonKind.QUIET, icon = RelayIcons.Transcript)
+                    if (showTranscript) Text(ui.transcript, style = Relay.type.bodySmall, color = Relay.colors.inkMuted)
                 }
             }
-            if (ui.drafts.isEmpty()) item { Note("No tasks found in that. Add one manually, or go back and edit the transcript.") }
-            items(ui.drafts, key = { it.localId }) { d ->
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (d.sourceText.isNotBlank()) Note("From: “${d.sourceText}”", Modifier.weight(1f)) else Note("Added by you", Modifier.weight(1f))
-                            IconButton(onClick = { vm.removeDraft(d.localId) }) { Icon(Icons.Outlined.Delete, "Remove this task") }
-                        }
-                        TaskFieldsEditor(d.fields(), onChange = { vm.updateDraft(d.withFields(it)) }) {
-                            graph.tasks.engine().defaultPolicy(d.deadline?.value, Instant.now(), ZoneId.systemDefault())
-                        }
-                        if (d.constraints.isNotEmpty()) Note("Constraints: " + d.constraints.joinToString("; "), Modifier.padding(top = 8.dp))
+            if (ui.drafts.isEmpty()) item(key = "none") {
+                Notice("No tasks found in that. Add a slip by hand, or go back and edit the transcript.")
+            }
+            itemsIndexed(ui.drafts, key = { _, d -> d.localId }) { i, d ->
+                DraftSlip(
+                    d, i + 1, ui.drafts.size, editing[d.localId] == true, zone, Modifier.animateItem(),
+                    onToggleEdit = { editing[d.localId] = editing[d.localId] != true },
+                    onRemove = { vm.removeDraft(d.localId) },
+                ) {
+                    TaskFieldsEditor(d.fields(), onChange = { vm.updateDraft(d.withFields(it)) }) {
+                        graph.tasks.engine().defaultPolicy(d.deadline?.value, Instant.now(), zone)
                     }
                 }
             }
         }
+        Hairline()
+        SlipActions(Modifier.background(Relay.colors.paper).navigationBarsPadding().padding(Grid.gutter)) {
+            RelayButton("Add slip", { editing[vm.addBlankDraft()] = true }, kind = ButtonKind.SECONDARY, icon = RelayIcons.Plus)
+            RelayButton(
+                if (count == 1) "File 1 slip" else "File $count slips",
+                { vm.save { nav.popBackStack(Dest.DESK, inclusive = false) } },
+                Modifier.weight(1f), enabled = count > 0 && !saved, icon = RelayIcons.Check,
+            )
+        }
+    }
+}
+
+/** How to read the marks on a slip. */
+@Composable
+private fun OriginLegend() {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(Grid.x3), verticalArrangement = Arrangement.spacedBy(Grid.x1)) {
+        OriginMark(Origin.STATED); MonoText("from your words")
+        OriginMark(Origin.SUGGESTED); MonoText("a guess – check it")
+        OriginMark(Origin.DEFAULT); MonoText("standard setting")
+    }
+}
+
+@Composable
+private fun DraftSlip(
+    d: DraftTask, n: Int, of: Int, editing: Boolean, zone: ZoneId, modifier: Modifier,
+    onToggleEdit: () -> Unit, onRemove: () -> Unit, editor: @Composable () -> Unit,
+) {
+    val today = LocalDate.now(zone)
+    DispatchSlip(
+        kind = "Slip $n of $of", modifier = modifier,
+        tone = if (d.needsClarification) Tone.SIGNAL else null,
+        status = { if (d.needsClarification) StatusTag("Question", Tone.SIGNAL) else if (d.sourceText.isBlank()) StatusTag("By hand", Tone.NEUTRAL) },
+        stub = {
+            SlipActions {
+                RelayButton(if (editing) "Done editing" else "Edit", onToggleEdit, kind = if (editing) ButtonKind.PRIMARY else ButtonKind.SECONDARY, icon = RelayIcons.Edit)
+                RelayButton("Remove", onRemove, kind = ButtonKind.QUIET, icon = RelayIcons.Close)
+            }
+        },
+    ) {
+        if (d.sourceText.isNotBlank()) {
+            MonoLabel("You said")
+            Text("“${d.sourceText}”", style = Relay.type.bodySmall, color = Relay.colors.inkMuted)
+        }
+        if (editing) { editor(); return@DispatchSlip }
+        SlipTitle(d.title.ifBlank { "Untitled – tap Edit" })
+        d.deadline?.let { FieldRow("Due", Format.deadline(it.value, today).replaceFirstChar { c -> c.uppercase() }, origin = it.provenance.origin()) }
+            ?: FieldRow("Due", "No deadline", origin = Origin.DEFAULT)
+        d.reminder?.let { FieldRow("Reminds", Format.interval(it.interval).replaceFirstChar { c -> c.uppercase() }, origin = it.provenance.origin()) }
+        d.recurrence?.let { FieldRow("Repeats", Format.recurrence(it.value).replaceFirstChar { c -> c.uppercase() }, origin = it.provenance.origin()) }
+            ?: FieldRow("Repeats", if (d.recurrenceUnspecified) "Once – nothing said about repeating" else "Once", origin = if (d.recurrenceUnspecified) Origin.DEFAULT else Origin.STATED)
+        FieldRow("Owner", "You")
+        d.category?.let { FieldRow("Kind", it.value.name.prettyEnum(), origin = it.provenance.origin()) }
+        if (d.people.isNotEmpty()) FieldRow("People", d.people.joinToString { it.value }, origin = d.people.first().provenance.origin())
+        d.purchase?.value?.unitPrice?.let { FieldRow("Amount", it.toString(), origin = d.purchase!!.provenance.origin()) }
+        if (d.constraints.isNotEmpty()) FieldRow("Conditions", d.constraints.joinToString("; "))
+        d.clarifications.filter { it.answer == null }.forEach { Notice(it.question, tone = Tone.SIGNAL, title = "Question – answer in Edit") }
     }
 }

@@ -1,11 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Relay palette (light). Mirrors design/…/tokens/RelayColors.kt – keep the two in step. -->
 <resources>
-    <color name="ink">#1C2B2D</color>
-    <color name="paper">#F6F4EF</color>
-    <color name="water">#2F6F73</color>
-    <color name="water_soft">#D7E7E6</color>
-    <color name="widget_bg">#F2F6F5</color>
-    <color name="widget_text">#1C2B2D</color>
-    <color name="widget_muted">#5B6B6C</color>
-    <color name="ic_launcher_background">#2F6F73</color>
+    <color name="paper">#F2EFE6</color>
+    <color name="paper_raised">#FAF8F2</color>
+    <color name="ink">#222521</color>
+    <color name="ink_muted">#55584F</color>
+    <color name="rule">#C8C2B2</color>
+    <color name="edge">#7A766B</color>
+    <!-- Signal yellow is a fill only; text on it is ink. -->
+    <color name="signal">#EDB735</color>
+    <color name="on_signal">#222521</color>
+    <color name="completion">#38684C</color>
+    <color name="delegation">#2956A3</color>
+    <color name="exception">#B84639</color>
+
+    <color name="widget_bg">@color/paper_raised</color>
+    <color name="widget_text">@color/ink</color>
+    <color name="widget_muted">@color/ink_muted</color>
+    <color name="widget_rule">@color/rule</color>
+    <color name="widget_key">@color/ink</color>
+    <color name="widget_on_key">@color/paper_raised</color>
+    <!-- Notification accent: tints the small icon and app name, so it must read as text. -->
+    <color name="notif_accent">@color/ink</color>
+    <color name="notif_accent_dispatch">@color/delegation</color>
+    <color name="ic_launcher_background">#222521</color>
 </resources>

@@ -1,6 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Relay palette (charcoal). Mirrors RelayColors.dark. -->
 <resources>
-    <color name="widget_bg">#1D2526</color>
-    <color name="widget_text">#E7EEED</color>
-    <color name="widget_muted">#9DB0AF</color>
+    <color name="paper">#1C1D1B</color>
+    <color name="paper_raised">#262724</color>
+    <color name="ink">#ECE8DD</color>
+    <color name="ink_muted">#A8A59B</color>
+    <color name="rule">#3D3E39</color>
+    <color name="edge">#8C897F</color>
+    <color name="signal">#F0C04F</color>
+    <color name="on_signal">#1C1D1B</color>
+    <color name="completion">#7DBB95</color>
+    <color name="delegation">#8FB0EC</color>
+    <color name="exception">#EE9384</color>
 </resources>

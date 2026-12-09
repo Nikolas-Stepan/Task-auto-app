@@ -119,6 +119,9 @@ class TaskRepository(
     fun observeHistory(taskId: String): Flow<List<TaskEvent>> = dao.eventsFor(taskId).map { it.map(::event) }
 
     suspend fun capture(id: String) = dao.capture(id)
+    /** Original transcripts, newest first (Archive). */
+    fun observeCaptures(): Flow<List<CaptureEntity>> = dao.observeCaptures()
+    suspend fun taskCountFor(captureId: String) = dao.taskCountFor(captureId)
 
     suspend fun item(occurrenceId: String): TaskItem? {
         val o = dao.occurrence(occurrenceId)?.let(::occ) ?: return null

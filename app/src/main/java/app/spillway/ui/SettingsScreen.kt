@@ -144,7 +144,7 @@ fun SettingsScreen(nav: NavController) {
             SectionTitle("AI jobs")
             TextButton(onClick = { nav.navigate("providers") }) { Text("AI providers and keys") }
             TextButton(onClick = { nav.navigate("policies") }) { Text("AI permissions – what it may do without asking") }
-            TextButton(onClick = { nav.navigate("jobs") }) { Text("All AI jobs") }
+            TextButton(onClick = { nav.navigate(Dest.DISPATCH) }) { Text("All AI jobs (Dispatch)") }
             ToggleRow("Allow sending SMS directly (otherwise messages open in your app for you to send)", s.smsSendingEnabled) { v ->
                 if (v && context.checkSelfPermission(Manifest.permission.SEND_SMS) != PackageManager.PERMISSION_GRANTED) smsPermission.launch(Manifest.permission.SEND_SMS)
                 else graph.settings.update { it.copy(smsSendingEnabled = v) }
@@ -155,6 +155,8 @@ fun SettingsScreen(nav: NavController) {
             SectionTitle("Appearance")
             Choice("Theme", s.theme, ThemeMode.entries, { it.name.prettyEnum() }) { t -> graph.settings.update { it.copy(theme = t) } }
             ToggleRow("Haptic feedback", s.haptics) { v -> graph.settings.update { it.copy(haptics = v) } }
+            ToggleRow("High contrast", s.highContrast) { v -> graph.settings.update { it.copy(highContrast = v) } }
+            ToggleRow("Reduce motion (also follows the system's animation setting)", s.reduceMotion) { v -> graph.settings.update { it.copy(reduceMotion = v) } }
             Note("Animations follow the system “Remove animations” setting.")
             Text("Spillway – everything runs on this phone. No account, no server.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 24.dp))
         }
@@ -176,19 +178,15 @@ private fun StatusRow(title: String, ok: Boolean, detail: String, onFix: () -> U
     Row(Modifier.fillMaxWidth().clickable(onClick = onFix).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
-            Note(detail, color = if (ok) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.tertiary)
+            Note(detail, attention = !ok)
         }
         if (!ok) TextButton(onClick = onFix) { Text("Fix") }
     }
 }
 
 @Composable
-fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.weight(1f).padding(end = 12.dp), style = MaterialTheme.typography.bodyLarge)
-        Switch(checked, onChange)
-    }
-}
+fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) =
+    app.spillway.design.components.ToggleRow(label, checked, onChange)
 
 private fun open(context: Context, intent: Intent) {
     runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }

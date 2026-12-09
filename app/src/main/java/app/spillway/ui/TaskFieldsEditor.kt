@@ -85,7 +85,7 @@ fun TaskFieldsEditor(f: TaskFields, onChange: (TaskFields) -> Unit, defaultPolic
         OutlinedTextField(f.notes.orEmpty(), { onChange(f.copy(notes = it.ifBlank { null })) }, Modifier.fillMaxWidth(), label = { Text("Notes") })
 
         // Deadline
-        FieldRow("Due", f.deadline?.provenance) {
+        EditorRow("Due", f.deadline?.provenance) {
             Text(f.deadline?.let { Format.deadline(it.value, today) } ?: "No deadline", Modifier.weight(1f))
             TextButton(onClick = { pickDeadline = true }) { Text(if (f.deadline == null) "Add" else "Date") }
             if (f.deadline != null) {
@@ -95,7 +95,7 @@ fun TaskFieldsEditor(f: TaskFields, onChange: (TaskFields) -> Unit, defaultPolic
         }
 
         // Recurrence (separate from reminders and deadline)
-        FieldRow("Repeats", f.recurrence?.provenance) {
+        EditorRow("Repeats", f.recurrence?.provenance) {
             Text(
                 f.recurrence?.let { Format.recurrence(it.value) } ?: if (f.recurrenceUnspecified) "Not mentioned – one-off" else "One-off",
                 Modifier.weight(1f),
@@ -121,13 +121,13 @@ fun TaskFieldsEditor(f: TaskFields, onChange: (TaskFields) -> Unit, defaultPolic
         }
 
         // Category
-        FieldRow("Category", f.category?.provenance) {
+        EditorRow("Category", f.category?.provenance) {
             Choice("Category", f.category?.value ?: Category.OTHER, Category.entries, { it.name.prettyEnum() }) { c -> onChange(f.copy(category = edited(c))) }
         }
 
         // Reminder frequency (how often to nag) – independent from the deadline.
         val policy = f.reminder ?: defaultPolicy()
-        FieldRow("Reminders", f.reminder?.provenance ?: Provenance.DEFAULT) {
+        EditorRow("Reminders", f.reminder?.provenance ?: Provenance.DEFAULT) {
             Choice("Remind", policy.preset, ReminderPreset.entries.filter { it != ReminderPreset.CUSTOM }, { Format.interval(it.defaultInterval) }) { p ->
                 onChange(f.copy(reminder = policy.copy(preset = p, interval = p.defaultInterval, provenance = Provenance.USER_EDITED)))
             }
@@ -138,7 +138,7 @@ fun TaskFieldsEditor(f: TaskFields, onChange: (TaskFields) -> Unit, defaultPolic
         }
 
         // People / merchants
-        FieldRow("People", null) {}
+        EditorRow("People", null) {}
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             f.people.forEach { p ->
                 // Tapping the chip removes it; the icon's description makes that clear to screen readers.
@@ -157,7 +157,7 @@ fun TaskFieldsEditor(f: TaskFields, onChange: (TaskFields) -> Unit, defaultPolic
         // Purchase details (amount / currency / merchant)
         f.purchase?.let { pur ->
             val p = pur.value
-            FieldRow("Purchase", pur.provenance) {
+            EditorRow("Purchase", pur.provenance) {
                 Text(
                     listOfNotNull(
                         p.item?.let { "${p.quantity} × $it" },
@@ -174,7 +174,7 @@ fun TaskFieldsEditor(f: TaskFields, onChange: (TaskFields) -> Unit, defaultPolic
         // Ambiguities: shown as questions, never silently resolved.
         f.clarifications.forEachIndexed { i, c ->
             Column(Modifier.padding(top = 4.dp)) {
-                Text(c.question, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.tertiary)
+                Note(c.question, attention = true)
                 OutlinedTextField(c.answer.orEmpty(), { a ->
                     onChange(f.copy(clarifications = f.clarifications.toMutableList().also { it[i] = c.copy(answer = a.ifBlank { null }) }))
                 }, Modifier.fillMaxWidth(), label = { Text("Your answer (optional)") })
@@ -193,9 +193,9 @@ fun TaskFieldsEditor(f: TaskFields, onChange: (TaskFields) -> Unit, defaultPolic
 }
 
 @Composable
-private fun FieldRow(label: String, provenance: Provenance?, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
+private fun EditorRow(label: String, provenance: Provenance?, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(end = 4.dp))
+        app.spillway.design.components.MonoLabel(label, Modifier.padding(end = 4.dp), color = app.spillway.design.Relay.colors.ink)
         provenance?.let { ProvenanceTag(it) }
         content()
     }

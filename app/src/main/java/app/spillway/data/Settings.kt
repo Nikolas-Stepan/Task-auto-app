@@ -35,6 +35,10 @@ data class AppSettings(
     val vocabularyHint: String? = null,
     val theme: ThemeMode = ThemeMode.SYSTEM,
     val haptics: Boolean = true,
+    /** Relay high-contrast variant: muted text becomes full ink, separators become visible edges. */
+    val highContrast: Boolean = false,
+    /** Turn off Spillway's own motion even if the system animator scale is on. */
+    val reduceMotion: Boolean = false,
     val smsSendingEnabled: Boolean = false,
     val onboardingDone: Boolean = false,
 )

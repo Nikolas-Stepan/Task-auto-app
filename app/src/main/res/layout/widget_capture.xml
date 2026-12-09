@@ -1,9 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Capture widget: one key, the dictation entry point. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent"
-    android:background="@drawable/widget_bg" android:gravity="center" android:orientation="horizontal" android:padding="12dp">
-    <ImageView android:layout_width="40dp" android:layout_height="40dp" android:background="@drawable/widget_button"
-        android:padding="8dp" android:src="@drawable/ic_mic" android:contentDescription="@string/capture" />
-    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="12dp"
-        android:text="@string/capture" android:textColor="@color/widget_text" android:textSize="16sp" />
+    android:background="@drawable/widget_bg" android:gravity="center_vertical" android:orientation="horizontal" android:padding="12dp"
+    android:contentDescription="@string/capture_desc">
+    <ImageView android:layout_width="48dp" android:layout_height="48dp" android:background="@drawable/widget_capture_key"
+        android:padding="12dp" android:src="@drawable/ic_mic" android:importantForAccessibility="no" />
+    <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="12dp" android:orientation="vertical">
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/capture"
+            android:fontFamily="@font/space_grotesk_bold" android:textColor="@color/widget_text" android:textSize="17sp" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/capture_meta"
+            android:fontFamily="@font/plex_mono_medium" android:letterSpacing="0.08" android:textAllCaps="true"
+            android:textColor="@color/widget_muted" android:textSize="11sp" />
+    </LinearLayout>
 </LinearLayout>
