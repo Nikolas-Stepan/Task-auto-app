@@ -5,7 +5,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.selection.toggleable
+import app.spillway.data.shownTitle
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -134,7 +137,7 @@ fun TaskDetailScreen(nav: NavController, occurrenceId: String, openIntent: Strin
                                 }
                             }),
                         ) {
-                            SlipTitle(task.title, maxLines = 6)
+                            SlipTitle(task.shownTitle, maxLines = 6)
                             task.notes?.let { Text(it, style = Relay.type.bodySmall, color = Relay.colors.ink) }
                             TaskSlipFields(item, now, zone)
                             FieldRow("Interval", Format.interval(task.reminder.interval).replaceFirstChar { it.uppercase() } + if (task.reminder.respectQuietHours) " · waking hours" else "", origin = task.reminder.provenance.origin())
@@ -157,9 +160,16 @@ fun TaskDetailScreen(nav: NavController, occurrenceId: String, openIntent: Strin
                     items(task.checklist.size, key = { "chk-$it" }) { i ->
                         val c = task.checklist[i]
                         Row(
-                            Modifier.fillMaxWidth().clickable(enabled = actionable) {
+                            // One named tick box per row, at full touch height (was an unnamed 45 dp row).
+                            Modifier.fillMaxWidth().defaultMinSize(minHeight = Grid.touch).toggleable(c.done, enabled = actionable, role = androidx.compose.ui.semantics.Role.Checkbox) {
                                 haptics.tick()
-                                scope.launch { graph.tasks.toggleCheck(task.id, i)?.let { snackbar.showSnackbar(it) } }
+                                scope.launch {
+                                    val (msg, done) = graph.tasks.toggleCheck(task.id, i) ?: return@launch
+                                    val undo = done?.undo
+                                    if (undo == null) snackbar.showSnackbar(msg)
+                                    else if (snackbar.showSnackbar(msg, actionLabel = "Undo", duration = androidx.compose.material3.SnackbarDuration.Long) == androidx.compose.material3.SnackbarResult.ActionPerformed)
+                                        graph.tasks.act(done.occurrence.id, undo)
+                                }
                             }.padding(vertical = Grid.x1),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {

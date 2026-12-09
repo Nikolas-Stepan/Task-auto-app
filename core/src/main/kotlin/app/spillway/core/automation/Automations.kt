@@ -152,6 +152,8 @@ object ShoppingGrouper {
             emitted += key
             val first = members.first()
             val deadline = members.mapNotNull { it.deadline }.minByOrNull { it.value.date }
+            // A tick-box grocery list has no single budget: drop the per-item "What budget or amount?".
+            val questions = members.flatMap { it.clarifications }.filter { it.field != "amount" }.distinctBy { it.question }
             out += first.copy(
                 localId = newId(),
                 title = listTitle(merchantOf(first)),
@@ -161,7 +163,8 @@ object ShoppingGrouper {
                 category = Sourced(Category.PURCHASE, first.category?.provenance ?: Provenance.AI_SUGGESTED),
                 urgency = members.mapNotNull { it.urgency }.maxByOrNull { it.value.ordinal } ?: first.urgency,
                 purchase = null,
-                clarifications = members.flatMap { it.clarifications },
+                clarifications = questions,
+                needsClarification = questions.isNotEmpty(),
             )
         }
         return out

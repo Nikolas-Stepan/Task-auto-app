@@ -72,7 +72,9 @@ fun DeskScreen(nav: NavController) {
     var delegating by remember { mutableStateOf<TaskItem?>(null) }
     val now = Instant.now(); val zone = ZoneId.systemDefault()
 
-    val shown = withGhosts(items, actions.ghosts) { deskSection(it) != null }
+    // withGhosts returns every live slip; only those with a desk section belong here.
+    val shown = withGhosts(items, actions.ghosts) { deskSection(it) != null }.filter { deskSection(it) != null }
+    val later = items.count { deskSection(it) == null && (it.view == TaskView.UPCOMING || it.view == TaskView.RECURRING) }
     val bySection = shown.groupBy { deskSection(it) }
     val needsYou = jobs.count { it.state == JobState.NEEDS_INPUT }
     val openCount = shown.count { deskSection(it) != DeskSection.IN_HAND }
@@ -83,7 +85,7 @@ fun DeskScreen(nav: NavController) {
             item(key = "header") {
                 DestinationHeader(
                     "Desk",
-                    LocalDate.now(zone).format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault())).uppercase() + " · $openCount OPEN · $inHand IN HAND",
+                    LocalDate.now(zone).format(DateTimeFormatter.ofPattern("EEE d MMM", app.spillway.data.Format.locale)).uppercase() + " · $openCount OPEN · $inHand IN HAND",
                 ) { RelayIconButton(RelayIcons.Settings, "Settings", { nav.navigate("settings") }) }
             }
             if (needsYou > 0) item(key = "needs-you") {
@@ -94,7 +96,11 @@ fun DeskScreen(nav: NavController) {
                 )
             }
             if (shown.isEmpty()) item(key = "empty") {
-                EmptyState(
+                if (later > 0) EmptyState(
+                    "Nothing due today",
+                    (if (later == 1) "1 slip is" else "$later slips are") + " filed for later. Slips come to the desk on the day they're due or when their reminder arrives.",
+                    action = { RelayButton("Open Schedule", { nav.goPrimary(Dest.SCHEDULE) }, kind = ButtonKind.SECONDARY, icon = RelayIcons.Schedule) },
+                ) else EmptyState(
                     "Nothing on the desk",
                     "When something is on your mind, press the yellow key and talk. Slips appear here when they're due today.",
                 )

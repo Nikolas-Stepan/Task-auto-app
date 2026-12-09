@@ -101,7 +101,7 @@ fun AgentJob.ref() = refNumber('J', id)
 fun AgentJob.receiptRef() = refNumber('R', id)
 
 private val hm = DateTimeFormatter.ofPattern("HH:mm")
-private val dm = DateTimeFormatter.ofPattern("d MMM")
+private val dm = DateTimeFormatter.ofPattern("d MMM", app.spillway.data.Format.locale)
 fun trackTime(ms: Long, zone: ZoneId): String {
     val t = Instant.ofEpochMilli(ms).atZone(zone)
     return if (t.toLocalDate() == LocalDate.now(zone)) t.format(hm) else t.format(dm)

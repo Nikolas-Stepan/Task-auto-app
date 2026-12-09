@@ -51,8 +51,9 @@ fun ScheduleScreen(nav: NavController) {
     val items by remember { graph.tasks.observeItems() }.collectAsStateWithLifecycle(emptyList())
     val now = Instant.now(); val zone = ZoneId.systemDefault()
     val byLane = items.groupBy(::lane)
-    val dayFmt = DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault())
-    fun day(i: TaskItem): LocalDate? = (i.dueAt ?: i.occurrence.nextReminderAt)?.atZone(zone)?.toLocalDate()
+    val dayFmt = DateTimeFormatter.ofPattern("EEE d MMM", app.spillway.data.Format.locale)
+    // A deadline without a time is due at the END of its day (next midnight): step back so it is listed on its own day.
+    fun day(i: TaskItem): LocalDate? = (i.dueAt?.minusSeconds(1) ?: i.occurrence.nextReminderAt)?.atZone(zone)?.toLocalDate()
     val order = compareBy<TaskItem>({ it.dueAt ?: it.occurrence.nextReminderAt ?: Instant.MAX }, { it.task.title })
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = Grid.gutter, end = Grid.gutter, bottom = Grid.x16), verticalArrangement = Arrangement.spacedBy(Grid.x3)) {

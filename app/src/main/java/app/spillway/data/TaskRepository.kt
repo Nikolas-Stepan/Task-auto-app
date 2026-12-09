@@ -223,7 +223,8 @@ class TaskRepository(
     }
 
     /** Ticks a list item. Ticking the last one completes the slip. Returns a short message. */
-    suspend fun toggleCheck(taskId: String, index: Int): String? {
+    /** The message to show, and the completing action (with its Undo) when the last tick finished the slip. */
+    suspend fun toggleCheck(taskId: String, index: Int): Pair<String, ActResult?>? {
         val (msg, completeOcc) = mutex.withLock {
             val t = dao.task(taskId)?.let(::task) ?: return null
             if (index !in t.checklist.indices) return null
@@ -232,9 +233,9 @@ class TaskRepository(
             val last = if (list.all { it.done }) dao.occurrencesFor(taskId).map(::occ).firstOrNull { !it.status.isTerminal } else null
             "${list.count { it.done }} of ${list.size} ticked" to last
         }
-        if (completeOcc != null) return act(completeOcc.id, TaskAction.Done)?.let { "All ticked – done" } ?: msg
+        if (completeOcc != null) act(completeOcc.id, TaskAction.Done)?.let { return "All ticked – done" to it }
         onChanged()
-        return msg
+        return msg to null
     }
 
     /** Turns a one-off slip into a repeating one (from the "you add this every week" offer). */
@@ -408,7 +409,7 @@ class TaskRepository(
                 ).also { ft ->
                     dao.upsertTask(entity(ft))
                     persist(engine.createFirstOccurrence(ft, now, z))
-                    label += " · I'll check back with ${f.person} on ${Format.whenShort(engine.deadlineInstant(deadline.value, z).minusSeconds(1), now, z)}"
+                    label += " · I'll check back with ${f.person} on ${date.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, Format.locale)}"
                 }
             }
             val undo = if (action is TaskAction.Undo || action is TaskAction.ChangeInterval) null

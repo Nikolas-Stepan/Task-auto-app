@@ -169,7 +169,7 @@ fun TaskSlipFields(item: TaskItem, now: Instant, zone: ZoneId, compact: Boolean 
         }
         o.nextReminderAt != null -> FieldRow(
             "Reminds",
-            "Next " + Format.whenShort(o.nextReminderAt!!, now, zone) + if (compact) "" else " · " + Format.interval(t.reminder.interval),
+            "Next: " + Format.whenShort(o.nextReminderAt!!, now, zone) + if (compact) "" else " · " + Format.interval(t.reminder.interval),
             origin = if (o.nextReminderIsOverride) Origin.SET_BY_YOU else t.reminder.provenance.origin(),
         )
     }

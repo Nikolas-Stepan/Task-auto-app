@@ -59,7 +59,7 @@ import java.time.format.DateTimeFormatter
 
 private enum class Drawer(val label: String) { FILED("Filed"), RECEIPTS("Receipts"), TRANSCRIPTS("Transcripts") }
 
-private val filedFmt = DateTimeFormatter.ofPattern("EEE d MMM · HH:mm")
+private val filedFmt = DateTimeFormatter.ofPattern("EEE d MMM · HH:mm", app.spillway.data.Format.locale)
 
 /**
  * Archive: completed slips, receipts for forwarded work and the original transcripts. Receipts keep the

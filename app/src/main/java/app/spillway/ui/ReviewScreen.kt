@@ -118,9 +118,9 @@ fun ReviewScreen(nav: NavController, vm: CaptureViewModel) {
 @Composable
 private fun OriginLegend() {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Grid.x3), verticalArrangement = Arrangement.spacedBy(Grid.x1)) {
-        OriginMark(Origin.STATED); MonoText("from your words")
-        OriginMark(Origin.SUGGESTED); MonoText("a guess – check it")
-        OriginMark(Origin.DEFAULT); MonoText("standard setting")
+        listOf(Origin.STATED to "from your words", Origin.SUGGESTED to "a guess – check it", Origin.DEFAULT to "standard setting").forEach { (o, what) ->
+            androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(Grid.x1), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { OriginMark(o); MonoText(what) }
+        }
     }
 }
 

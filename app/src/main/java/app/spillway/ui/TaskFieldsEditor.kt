@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
@@ -93,6 +94,9 @@ fun TaskFieldsEditor(f: TaskFields, onChange: (TaskFields) -> Unit, defaultPolic
         // Deadline
         EditorRow("Due", f.deadline?.provenance) {
             Text(f.deadline?.let { Format.deadline(it.value, today) } ?: "No deadline", Modifier.weight(1f))
+        }
+        // Buttons on their own wrapping line: beside the date they squeezed it to one letter per line at large font sizes.
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(onClick = { pickDeadline = true }) { Text(if (f.deadline == null) "Add" else "Date") }
             if (f.deadline != null) {
                 TextButton(onClick = { pickDeadlineTime = true }) { Text("Time") }
@@ -142,9 +146,15 @@ fun TaskFieldsEditor(f: TaskFields, onChange: (TaskFields) -> Unit, defaultPolic
                 onChange(f.copy(reminder = policy.copy(alert = a, provenance = Provenance.USER_EDITED)))
             }
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            // The whole row is the switch, so a screen reader reads its label.
+            Modifier.fillMaxWidth().toggleable(policy.respectQuietHours, role = androidx.compose.ui.semantics.Role.Switch) {
+                onChange(f.copy(reminder = policy.copy(respectQuietHours = it, provenance = Provenance.USER_EDITED)))
+            },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Text("Only during waking hours", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-            Switch(policy.respectQuietHours, { onChange(f.copy(reminder = policy.copy(respectQuietHours = it, provenance = Provenance.USER_EDITED))) })
+            Switch(policy.respectQuietHours, null)
         }
 
         // People / merchants

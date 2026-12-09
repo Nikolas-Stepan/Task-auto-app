@@ -67,7 +67,7 @@ fun SettingsScreen(nav: NavController) {
     LifecycleResumeEffect(Unit) { resumed++; onPauseOrDispose { } }
     var pickStart by remember { mutableStateOf(false) }
     var pickEnd by remember { mutableStateOf(false) }
-    val timeFmt = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
+    val timeFmt = app.spillway.data.Format.time
 
     // Reminder settings change when the next reminder is due → re-plan alarms right away.
     fun updateReminders(f: (AppSettings) -> AppSettings) { graph.settings.update(f); graph.scope.launch { graph.tick() } }

@@ -80,11 +80,9 @@ fun DictationDeck(
 ) {
     val c = Relay.colors
     Column(modifier.fillMaxWidth().background(c.paperRaised, Radii.slip).border(1.dp, c.rule, Radii.slip).padding(Grid.x4)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            RecordingLamp(state)
-            Spacer(Modifier.weight(1f))
-            if (engine != null) MonoLabel(engine, Modifier.weight(2f, fill = false))
-        }
+        RecordingLamp(state)
+        // Own line, may wrap: beside the lamp it was cut off on phones and at large font sizes.
+        if (engine != null) { Spacer(Modifier.height(Grid.x1)); MonoLabel(engine, maxLines = 2) }
         Spacer(Modifier.height(Grid.x4))
         DeckCounter(elapsedMs, state)
         Spacer(Modifier.height(Grid.x3))
@@ -98,7 +96,6 @@ fun DictationDeck(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.Top) {
             Box(Modifier.width(88.dp), contentAlignment = Alignment.Center) {
                 if (onCancel != null && state != DeckState.READY) TransportKey(RelayIcons.Close, "Discard", onCancel, size = 64.dp, fill = Color.Transparent, ink = c.ink, ring = c.edge)
-                else secondaryKey?.invoke()
             }
             when (state) {
                 DeckState.READY -> TransportKey(RelayIcons.Record, "Record", onRecord, size = 96.dp, fill = c.signal, ink = c.onSignal, ring = c.ink)
@@ -106,6 +103,11 @@ fun DictationDeck(
                 DeckState.PROCESSING -> TransportKey(RelayIcons.Stop, "Working", {}, size = 96.dp, fill = c.paperSunken, ink = c.inkMuted, ring = c.rule, enabled = false)
             }
             Box(Modifier.width(88.dp))
+        }
+        // Full width under the keys: in the 88 dp side slot its label wrapped to "Typ e …".
+        if (secondaryKey != null && (onCancel == null || state == DeckState.READY)) {
+            Spacer(Modifier.height(Grid.x4))
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { secondaryKey() }
         }
     }
 }

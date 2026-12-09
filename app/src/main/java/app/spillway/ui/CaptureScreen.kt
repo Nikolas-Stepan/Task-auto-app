@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -107,7 +108,7 @@ fun CaptureScreen(nav: NavController, vm: CaptureViewModel, autoStart: Boolean) 
             if (ui.phase != CapturePhase.IDLE || hasText) RelayButton("Start over", { vm.reset(); elapsed = 0; levels.clear() }, kind = ButtonKind.QUIET)
         }
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Grid.gutter, vertical = Grid.x3),
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Grid.gutter, vertical = Grid.x3),
             verticalArrangement = Arrangement.spacedBy(Grid.x4),
         ) {
             DictationDeck(
@@ -135,12 +136,15 @@ fun CaptureScreen(nav: NavController, vm: CaptureViewModel, autoStart: Boolean) 
                     autoFocus = typing && !hasText,
                 )
                 ui.sttEngine?.let { MonoText("Heard with $it. Correct anything it got wrong – the original is kept in Archive.") }
-                SlipActions {
-                    RelayButton("Make slips", { vm.extract { nav.navigate("review") } }, Modifier.weight(1f), enabled = hasText, icon = RelayIcons.Receipt)
-                    RelayButton("Record again", { vm.reset(); elapsed = 0; record() }, kind = ButtonKind.SECONDARY, icon = RelayIcons.Mic)
-                }
             }
             ui.message?.let { Notice(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, tone = Tone.SIGNAL) }
+        }
+        // Outside the scrolling area, so the keyboard never covers Make slips.
+        if (deck == DeckState.READY && (hasText || typing)) {
+            SlipActions(Modifier.padding(horizontal = Grid.gutter, vertical = Grid.x2)) {
+                RelayButton("Make slips", { vm.extract { nav.navigate("review") } }, Modifier.weight(1f), enabled = hasText, icon = RelayIcons.Receipt)
+                RelayButton("Record again", { vm.reset(); elapsed = 0; record() }, kind = ButtonKind.SECONDARY, icon = RelayIcons.Mic)
+            }
         }
     }
 }
@@ -161,7 +165,7 @@ private fun TranscriptEditor(text: String, onChange: (String) -> Unit, label: St
     Column(verticalArrangement = Arrangement.spacedBy(Grid.x1)) {
         MonoLabel(label)
         OutlinedTextField(
-            text, onChange, Modifier.fillMaxWidth().heightIn(min = 160.dp).focusRequester(focus),
+            text, onChange, Modifier.fillMaxWidth().heightIn(min = 160.dp).focusRequester(focus).semantics { contentDescription = label },
             textStyle = Relay.type.body, shape = Radii.slip,
             colors = OutlinedTextFieldDefaults.colors(
                 focusedContainerColor = c.paperRaised, unfocusedContainerColor = c.paperRaised,
