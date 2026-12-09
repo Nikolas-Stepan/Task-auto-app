@@ -105,6 +105,27 @@ class AutomationsTest {
     }
 
     @Test
+    fun `one buy with a comma list becomes a shopping list at that shop`() = runBlocking {
+        val p = CapturePipeline(null, null, null, ReminderEngine(ReminderSettings()))
+        val text = "buy milk, eggs and bread at Lidl, call mum tomorrow at 6pm, set an alarm to pay the rent on Friday at 9am, " +
+            "ask Peter for the invoice, text Anna that I will be late"
+        val tasks = p.extract(text, ExtractionContext(now, zone)).extraction.tasks
+        assertEquals(5, tasks.size, tasks.map { it.title }.toString())
+        val list = tasks.first { it.checklist.isNotEmpty() }
+        assertEquals("Shopping at Lidl", list.title)
+        assertEquals(listOf("Milk", "Eggs", "Bread"), list.checklist.map { it.text })
+        assertEquals(AlertStyle.ALARM, tasks.first { it.title.contains("rent", ignoreCase = true) }.alert)
+    }
+
+    @Test
+    fun `items without a comma, and times that look like shops, are left alone`() {
+        fun d(t: String) = DraftTask("x", t, sourceText = t)
+        assertEquals(listOf("Salt and vinegar crisps"), ShoppingGrouper.itemsOf(d("Buy salt and vinegar crisps")))
+        assertNull(ShoppingGrouper.merchantOf(d("Buy a present for mum at the weekend")))
+        assertEquals("Market", ShoppingGrouper.merchantOf(d("Buy apples from the market")))
+    }
+
+    @Test
     fun `a weekly rhythm is spotted after three times`() {
         val today = LocalDate.of(2025, 12, 10)
         val h = listOf("Water the plants" to today.minusDays(14), "water plants" to today.minusDays(7), "Call Mum" to today.minusDays(3))

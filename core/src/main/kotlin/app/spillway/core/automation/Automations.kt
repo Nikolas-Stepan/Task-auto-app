@@ -110,13 +110,37 @@ object ShoppingGrouper {
         return raw.trim().trimEnd('.', ',').replaceFirstChar { it.uppercase() }
     }
 
-    private fun merchantOf(d: DraftTask): String? = d.purchase?.value?.merchant?.trim()?.takeIf { it.isNotEmpty() }
+    private val atShop = Regex("\\s(?:at|from)\\s+(?:the\\s+)?([^,]+?)\\s*\\.?$", RegexOption.IGNORE_CASE)
+
+    /** The shop: from the extractor, else "… at Lidl" / "… from the market" at the end of the title. */
+    fun merchantOf(d: DraftTask): String? = d.purchase?.value?.merchant?.trim()?.takeIf { it.isNotEmpty() }
+        ?: atShop.find(d.title.trim())?.groupValues?.get(1)?.trim()
+            ?.takeIf { it.isNotEmpty() && !notAShop.containsMatchIn(it) }?.replaceFirstChar { it.uppercase() }
+
+    // "at the weekend", "at lunch", "at 5", "from home" are times or places, not shops.
+    private val notAShop = Regex(
+        "^(?:weekend|night|lunch(?:time)?|noon|midnight|home|work|the latest|latest|last|once|some point|end\\b|\\d)",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /**
+     * The items in one "buy …": "milk, eggs and bread" is three. Only split when there is a comma, so
+     * "salt and vinegar crisps" or "fish and chips" stay one item.
+     */
+    fun itemsOf(d: DraftTask): List<String> {
+        val text = itemText(d)
+        if (!text.contains(',')) return listOf(text)
+        return text.split(Regex(",\\s*(?:and\\s+)?|\\s+and\\s+"))
+            .map { it.trim().removePrefix("some ").trim().trimEnd('.') }
+            .filter { it.isNotEmpty() }
+            .map { it.replaceFirstChar { c -> c.uppercase() } }
+    }
 
     fun listTitle(merchant: String?) = if (merchant == null) "Shopping" else "Shopping at $merchant"
 
     /** Groups two or more plain items (per shop) into one list slip, keeping the order things were said. */
     fun group(drafts: List<DraftTask>, newId: () -> String): List<DraftTask> {
-        val groups = drafts.filter(::isListItem).groupBy { merchantOf(it)?.lowercase() }.filterValues { it.size >= 2 }
+        val groups = drafts.filter(::isListItem).groupBy { merchantOf(it)?.lowercase() }.filterValues { m -> m.sumOf { itemsOf(it).size } >= 2 }
         if (groups.isEmpty()) return drafts
         val out = mutableListOf<DraftTask>()
         val emitted = mutableSetOf<String?>()
@@ -132,7 +156,7 @@ object ShoppingGrouper {
                 localId = newId(),
                 title = listTitle(merchantOf(first)),
                 sourceText = members.joinToString(" ") { it.sourceText },
-                checklist = members.map { CheckItem(itemText(it)) },
+                checklist = members.flatMap(::itemsOf).distinctBy { it.lowercase() }.map { CheckItem(it) },
                 deadline = deadline,
                 category = Sourced(Category.PURCHASE, first.category?.provenance ?: Provenance.AI_SUGGESTED),
                 urgency = members.mapNotNull { it.urgency }.maxByOrNull { it.value.ordinal } ?: first.urgency,
@@ -212,7 +236,7 @@ object Merging {
     /** The open slip [d] belongs to, if any: a shopping list for list items, else the same task said again. */
     fun targetFor(d: DraftTask, open: List<Task>): Task? {
         if (d.checklist.isNotEmpty() || ShoppingGrouper.isListItem(d)) {
-            val wanted = if (d.checklist.isNotEmpty()) d.title else ShoppingGrouper.listTitle(d.purchase?.value?.merchant?.trim()?.takeIf { it.isNotEmpty() })
+            val wanted = if (d.checklist.isNotEmpty()) d.title else ShoppingGrouper.listTitle(ShoppingGrouper.merchantOf(d))
             open.firstOrNull { it.checklist.isNotEmpty() && it.title.equals(wanted, ignoreCase = true) }?.let { return it }
             if (d.checklist.isNotEmpty()) return null
         }
@@ -223,7 +247,7 @@ object Merging {
     fun merge(t: Task, d: DraftTask): Task {
         val incoming = when {
             d.checklist.isNotEmpty() -> d.checklist
-            t.checklist.isNotEmpty() -> listOf(CheckItem(ShoppingGrouper.itemText(d)))
+            t.checklist.isNotEmpty() -> ShoppingGrouper.itemsOf(d).map { CheckItem(it) }
             else -> emptyList()
         }
         val have = t.checklist.map { it.text.lowercase() }.toMutableSet()
