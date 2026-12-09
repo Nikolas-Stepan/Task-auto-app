@@ -7,7 +7,7 @@ category-7 folder; the one below is a placeholder.
 
 ```bash
 cd ~/Desktop/Work/"7 - Tools and Automations"
-git clone https://github.com/<your-account>/spillway.git Spillway
+git clone https://github.com/Nikolas-Stepan/Task-auto-app.git Spillway
 cd Spillway
 ```
 
