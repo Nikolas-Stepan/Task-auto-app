@@ -43,3 +43,13 @@ tasks.register<JavaExec>("trainDecisionModel") {
     mainClass.set("app.spillway.core.decision.DecisionTrainer")
     args = listOf(project.file("src/main/resources/decision/decision-model-v1.json").path)
 }
+
+// Native bridge tests (host-built JNI libraries + tiny test models); skipped when not configured.
+tasks.withType<Test>().configureEach {
+    listOf("nativeDir" to "spillway.native.dir", "testGguf" to "spillway.test.gguf",
+        "testWhisper" to "spillway.test.whisper", "testWav" to "spillway.test.wav").forEach { (prop, sys) ->
+        project.findProperty("spillway.$prop")?.let { systemProperty(sys, it.toString()) }
+    }
+    // Re-run when the host-built libraries change.
+    project.findProperty("spillway.nativeDir")?.let { dir -> inputs.files(fileTree(dir.toString()) { include("*.so") }).optional() }
+}

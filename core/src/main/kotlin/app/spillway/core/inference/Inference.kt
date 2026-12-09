@@ -38,6 +38,8 @@ data class InferenceStats(
     val promptMs: Long = 0,
     val generateMs: Long = 0,
     val peakRssBytes: Long = 0,
+    /** Length of the transcribed audio (speech-to-text only). */
+    val audioMs: Long = 0,
 ) {
     val tokensPerSecond: Double get() = if (generateMs > 0) generatedTokens * 1000.0 / generateMs else 0.0
 }
