@@ -1,0 +1,17 @@
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+.DS_Store
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+/native-host/build/
+/models/
+*.gguf
+*.bin
+!gradle/wrapper/gradle-wrapper.jar
+spillway-config.local.json

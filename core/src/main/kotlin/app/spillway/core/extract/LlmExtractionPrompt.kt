@@ -1,0 +1,46 @@
+package app.spillway.core.extract
+
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+/**
+ * Prompt + grammar for the local LLM (Qwen3 chat format, thinking disabled).
+ * The model only segments the transcript, writes titles and *copies* phrases; all dates, amounts and
+ * recurrence are resolved deterministically by [TemporalParser]/[AmountParser] from the copied phrases,
+ * and every phrase is checked against the transcript by [ExtractionValidator].
+ */
+object LlmExtractionPrompt {
+    const val SYSTEM = """You turn a spoken brain dump into a list of separate tasks.
+Rules:
+- One entry per distinct action. Keep sub-details (e.g. "one for X and one for Y") inside the same task's notes unless they are clearly separate actions.
+- "title": short imperative, max 8 words, no dates or times in it.
+- "source": copy the exact words of the transcript for this task.
+- "when": copy the exact words that state a deadline or time ("today", "tonight", "by Friday at 5pm"), or null. Never invent one.
+- "repeat": copy the exact words stating repetition ("every Friday", "daily"), or null. Do not assume repetition.
+- "people": names or relations exactly as spoken (e.g. "Mum"), or [].
+- "merchant": a shop/brand name only if explicitly named, else null.
+- "recipient": who a purchase/gift is for, only if stated, else null.
+- "amount": the money words exactly as spoken (e.g. "€20"), else null. "quantity": a number if stated, else null.
+- "constraints": other explicit conditions (budget, place, language), copied briefly.
+- "questions": what must be clarified before this can be done (e.g. which shop), or [].
+Output JSON only."""
+
+    fun prompt(transcript: String, now: Instant, zone: ZoneId): String {
+        val date = DateTimeFormatter.ofPattern("EEEE d MMMM yyyy, HH:mm").format(now.atZone(zone))
+        val user = "Today is $date.\nTranscript:\n\"\"\"\n${transcript.trim()}\n\"\"\"\n/no_think"
+        // Qwen3 ChatML; an empty think block disables reasoning output.
+        return "<|im_start|>system\n$SYSTEM<|im_end|>\n<|im_start|>user\n$user<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n"
+    }
+
+    /** GBNF grammar (llama.cpp) guaranteeing the exact JSON shape. */
+    val GRAMMAR = """
+root ::= "{" ws "\"tasks\"" ws ":" ws "[" ws ( task ( ws "," ws task )* )? ws "]" ws "}"
+task ::= "{" ws "\"title\"" ws ":" ws string ws "," ws "\"source\"" ws ":" ws string ws "," ws "\"when\"" ws ":" ws nstring ws "," ws "\"repeat\"" ws ":" ws nstring ws "," ws "\"people\"" ws ":" ws strarr ws "," ws "\"merchant\"" ws ":" ws nstring ws "," ws "\"recipient\"" ws ":" ws nstring ws "," ws "\"amount\"" ws ":" ws nstring ws "," ws "\"quantity\"" ws ":" ws nint ws "," ws "\"constraints\"" ws ":" ws strarr ws "," ws "\"questions\"" ws ":" ws strarr ws "}"
+strarr ::= "[" ws ( string ( ws "," ws string )* )? ws "]"
+nstring ::= string | "null"
+nint ::= [0-9] [0-9]? | "null"
+string ::= "\"" ( [^"\\\x7F\x00-\x1F] | "\\" ( ["\\/bfnrt] | "u" [0-9a-fA-F] [0-9a-fA-F] [0-9a-fA-F] [0-9a-fA-F] ) ){0,200} "\""
+ws ::= [ \t\n]{0,2}
+""".trim()
+}
