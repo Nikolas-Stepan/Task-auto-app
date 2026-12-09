@@ -1,0 +1,103 @@
+{
+  "_comment": "Example of Spillway's settings structure (what Settings stores on the phone). Contains NO secrets: API keys are entered in the app and kept encrypted in the Android Keystore; 'credentialRef' only names that entry. The app does not import this file - it documents what can be configured. Generated from the real serializers; all values are examples.",
+  "reminders": {
+    "wakingHours": {
+      "start": "08:00",
+      "end": "22:00"
+    },
+    "skipAhead": {
+      "subDaily": {
+        "type": "app.spillway.core.reminder.SkipTarget.TomorrowMorning"
+      },
+      "daily": {
+        "type": "app.spillway.core.reminder.SkipTarget.Days",
+        "days": 3
+      },
+      "weeklyOrLonger": {
+        "type": "app.spillway.core.reminder.SkipTarget.Days",
+        "days": 7
+      }
+    },
+    "inProgressCheckIn": "PT1H",
+    "leadBeforeTimedDeadline": "PT15M",
+    "dueTodayPreset": "EVERY_30_MIN",
+    "datedPreset": "HOURLY",
+    "undatedPreset": "DAILY",
+    "minAudibleGap": "PT10M",
+    "batchWindow": "PT2M",
+    "maxIndividualNotifications": 3
+  },
+  "policy": {
+    "research": "AUTOMATIC",
+    "calendar": "APPROVAL_REQUIRED",
+    "messaging": {
+      "mode": "ALLOW_LISTED",
+      "allowedRecipients": [
+        "+36300000000"
+      ]
+    },
+    "purchases": {
+      "enabled": true,
+      "rules": [
+        {
+          "merchant": "Example Gift Shop",
+          "maxTotalMinor": 5000,
+          "currency": "EUR",
+          "maxOrders": 2,
+          "periodDays": 30
+        }
+      ]
+    }
+  },
+  "providers": [
+    {
+      "id": "anthropic-main",
+      "kind": "ANTHROPIC",
+      "displayName": "Claude",
+      "model": "claude-opus-5-5",
+      "baseUrl": null,
+      "credentialRef": "provider.anthropic-main",
+      "billing": "API_KEY_PAY_AS_YOU_GO",
+      "supportsNativeWebSearch": true
+    },
+    {
+      "id": "xai-main",
+      "kind": "XAI",
+      "displayName": "Grok",
+      "model": "<model id from xAI docs>",
+      "baseUrl": "https://api.x.ai/v1",
+      "credentialRef": "provider.xai-main",
+      "billing": "API_KEY_PAY_AS_YOU_GO",
+      "supportsNativeWebSearch": false
+    }
+  ],
+  "defaultProviderId": "anthropic-main",
+  "disclosureAccepted": [],
+  "anthropicRefusalFallback": true,
+  "preferences": {
+    "homeCity": "Budapest",
+    "dateBudget": "up to 20,000 HUF",
+    "interests": [
+      "live music",
+      "wine bars"
+    ],
+    "travelRadiusKm": 10,
+    "dietary": null,
+    "languages": [
+      "en",
+      "hu"
+    ],
+    "giftDeliveryEmail": null
+  },
+  "activeSpeechModelId": "whisper-base",
+  "activeLlmModelId": "qwen3-1.7b-q4km",
+  "useLocalLlm": true,
+  "useDecisionModel": true,
+  "allowSystemRecognizer": true,
+  "speechLanguage": "hu",
+  "vocabularyHint": null,
+  "theme": "SYSTEM",
+  "haptics": true,
+  "smsSendingEnabled": false,
+  "onboardingDone": false
+}

@@ -44,9 +44,9 @@ private fun kindLabel(k: ProviderKind) = when (k) {
 }
 
 /**
- * API keys only. Consumer subscriptions (Claude Pro/Max, ChatGPT Plus, SuperGrok) can't be used here: none of
- * them offers a documented way for a third-party app to sign in, and Spillway does not scrape sessions or
- * cookies. See docs/AGENT.md.
+ * API keys only. Anthropic does not allow Claude subscription logins in third-party apps; OpenAI's "Sign in with
+ * ChatGPT" and xAI subscription access are not implemented in this build (see docs/AGENT.md). Spillway never
+ * scrapes sessions or cookies.
  */
 @Composable
 fun ProvidersScreen(nav: NavController) {
@@ -144,7 +144,7 @@ private fun AddProviderDialog(onDismiss: () -> Unit, onAdd: (ProviderConfig, Str
                     label = { Text(if (needsUrl) "Base URL (https://…/v1)" else "Base URL (blank = https://api.x.ai/v1)") }, singleLine = true, isError = !urlOk)
                 OutlinedTextField(key, { key = it }, Modifier.fillMaxWidth(), label = { Text("API key") }, singleLine = true,
                     visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false))
-                Note("Billed per use by the provider. Subscriptions like Claude Pro or ChatGPT Plus don't cover API use and can't be signed in to here.")
+                Note("Billed per use by the provider. A Claude, ChatGPT or Grok subscription is not used here – only the API key you enter.")
             }
         },
         confirmButton = {
