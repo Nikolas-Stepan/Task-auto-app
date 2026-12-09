@@ -18,6 +18,8 @@ settings:
 packages:
   SpillwayCore:
     path: Packages/SpillwayCore
+  SpillwayNative:
+    path: Packages/SpillwayNative
 targets:
   Spillway:
     type: application
@@ -57,6 +59,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: app.spillway.ios
     dependencies:
       - package: SpillwayCore
+      - package: SpillwayNative
   SpillwayTests:
     type: bundle.unit-test
     platform: iOS
@@ -67,6 +70,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: app.spillway.ios.tests
     dependencies:
       - target: Spillway
+      - package: SpillwayNative
 schemes:
   Spillway:
     build:
