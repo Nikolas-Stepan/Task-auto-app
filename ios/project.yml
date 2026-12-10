@@ -74,6 +74,7 @@ targets:
     dependencies:
       - target: Spillway
       - package: SpillwayNative
+      - package: SpillwayCore
 schemes:
   Spillway:
     build:
