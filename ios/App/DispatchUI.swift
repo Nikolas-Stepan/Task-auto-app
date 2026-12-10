@@ -42,7 +42,8 @@ struct LabeledField: View {
             }
             .relay(.body, c.ink).autocorrectionDisabled(secure).textInputAutocapitalization(secure ? .never : .sentences)
             .padding(Grid.x3).frame(minHeight: Grid.touch)
-            .overlay { RoundedRectangle(cornerRadius: Radii.slip).strokeBorder(c.frame, lineWidth: 1) }
+            .background(c.paperRaised, in: RoundedRectangle(cornerRadius: Radii.control, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: Radii.control, style: .continuous).strokeBorder(c.rule, lineWidth: 1) }
             .accessibilityLabel(label)
         }
     }

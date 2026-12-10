@@ -201,8 +201,8 @@ struct CaptureScreen: View {
                             MonoLabel(capture.sttEngine != nil ? "Transcript" : "Write what's on your mind")
                             TextField("Call the dentist tomorrow, buy milk and eggs…", text: $capture.transcript, axis: .vertical)
                                 .relay(.body, c.ink).lineLimit(6...).focused($focused)
-                                .padding(Grid.x3).background(c.paperRaised)
-                                .overlay { RoundedRectangle(cornerRadius: Radii.slip).strokeBorder(focused ? c.ink : c.edge, lineWidth: 1) }
+                                .padding(Grid.x4).background(c.paperRaised, in: RoundedRectangle(cornerRadius: Radii.control, style: .continuous))
+                                .overlay { RoundedRectangle(cornerRadius: Radii.control, style: .continuous).strokeBorder(focused ? c.ink : c.rule, lineWidth: focused ? 2 : 1) }
                                 .accessibilityLabel("Transcript")
                         }
                         if let engine = capture.sttEngine {
@@ -250,8 +250,7 @@ private struct Deck: View {
             LevelMeter(dictation: capture.dictation, recording: recording)
         }
         .padding(Grid.x4).frame(maxWidth: .infinity, alignment: .leading)
-        .background(c.paperSunken)
-        .overlay { RoundedRectangle(cornerRadius: Radii.slip).strokeBorder(c.frame, lineWidth: 1) }
+        .background(c.paperSunken, in: RoundedRectangle(cornerRadius: Radii.slip, style: .continuous))
     }
 }
 
@@ -399,8 +398,8 @@ struct FieldsEditor: View {
         VStack(alignment: .leading, spacing: Grid.x1) {
             MonoLabel(label)
             TextField(prompt, text: text, axis: .vertical).relay(.body, c.ink).lineLimit(1...6)
-                .padding(Grid.x3).frame(minHeight: Grid.touch).background(c.paper)
-                .overlay { RoundedRectangle(cornerRadius: Radii.slip).strokeBorder(c.edge, lineWidth: 1) }
+                .padding(Grid.x3).frame(minHeight: Grid.touch).background(c.paper, in: RoundedRectangle(cornerRadius: Radii.control, style: .continuous))
+                .overlay { RoundedRectangle(cornerRadius: Radii.control, style: .continuous).strokeBorder(c.rule, lineWidth: 1) }
                 .accessibilityLabel(label)
         }
     }

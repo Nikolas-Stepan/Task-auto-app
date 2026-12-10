@@ -19,8 +19,10 @@ struct Shell: View {
                 case .archive: ArchiveScreen()
                 }
             }
-            .safeAreaInset(edge: .bottom, spacing: 0) { VStack(spacing: 0) { ToastBar(); NavBar() } }
-            .background(c.paper.ignoresSafeArea())
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                VStack(spacing: 0) { ToastBar(); NavBar() }.animation(.spring(response: 0.35, dampingFraction: 0.8), value: model.toast?.id)
+            }
+            .background(PageBackground())
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Route.self) { route in
                 Group {
@@ -36,12 +38,18 @@ struct Shell: View {
                     }
                 }
                 .safeAreaInset(edge: .bottom, spacing: 0) { ToastBar() }
-                .background(c.paper.ignoresSafeArea())
+                .background(PageBackground())
                 .toolbar(.hidden, for: .navigationBar)
             }
         }
         .tint(c.ink)
     }
+}
+
+/// The page behind every screen: paper that deepens slightly towards the bottom, so raised cards read as raised.
+struct PageBackground: View {
+    @Environment(\.relayColors) private var c
+    var body: some View { LinearGradient(colors: [c.paper, c.paperSunken], startPoint: .top, endPoint: .bottom).ignoresSafeArea() }
 }
 
 /// Sits above the bottom bar instead of floating over the slips, so it never covers a button.
@@ -61,7 +69,11 @@ struct ToastBar: View {
             }
             .padding(.horizontal, Grid.x4).padding(.vertical, Grid.x1)
             .frame(minHeight: Grid.touch)
-            .background(c.ink)
+            .background(c.ink, in: RoundedRectangle(cornerRadius: Radii.control, style: .continuous))
+            .shadow(color: .black.opacity(0.22), radius: 12, x: 0, y: 5)
+            .padding(.horizontal, Grid.x4).padding(.bottom, Grid.x2)
+            .frame(maxWidth: 720)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
             .accessibilityElement(children: .contain)
         }
     }
@@ -76,47 +88,81 @@ private struct NavBar: View {
         return Button { model.goPrimary(tab) } label: {
             VStack(spacing: 3) {
                 ZStack(alignment: .topTrailing) {
-                    Image(systemName: icon).font(.system(size: 20, weight: on ? .semibold : .regular))
+                    Image(systemName: icon).symbolVariant(on ? .fill : .none).font(.system(size: 20, weight: on ? .semibold : .regular))
                     if badge > 0 {
                         Text("\(badge)").font(.system(size: 11, weight: .bold)).foregroundStyle(c.onSignal)
                             .padding(.horizontal, 4).background(c.signal, in: Capsule()).offset(x: 12, y: -6)
                     }
                 }
-                Text(name.uppercased()).relay(.monoLabel).lineLimit(1).minimumScaleFactor(0.7)
+                Text(name).font(.system(size: 10, weight: on ? .bold : .medium)).lineLimit(1).minimumScaleFactor(0.7)
             }
             .foregroundStyle(on ? c.ink : c.inkMuted)
-            .frame(maxWidth: .infinity, minHeight: 56)
-            .overlay(alignment: .top) { Rectangle().fill(on ? c.ink : .clear).frame(height: 2) }
+            .frame(maxWidth: .infinity, minHeight: 52)
+            .background(on ? c.ink.opacity(0.08) : .clear, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressStyle())
         .accessibilityLabel(badge > 0 ? "\(name), \(badge) waiting" : name)
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 
     var body: some View {
         let waiting = model.items.filter(\.occurrence.isRedelivered).count
-        VStack(spacing: 0) {
-            Hairline(c.edge)
-            HStack(spacing: 0) {
-                item(.desk, "Desk", "tray.full", badge: waiting)
-                item(.schedule, "Schedule", "calendar")
-                Button { model.open(.capture) } label: {
-                    Image(systemName: "mic.fill").font(.system(size: 22, weight: .semibold)).foregroundStyle(c.onSignal)
-                        .frame(width: 64, height: 48)
-                        .background(c.signal, in: RoundedRectangle(cornerRadius: Radii.control))
-                        .overlay { RoundedRectangle(cornerRadius: Radii.control).strokeBorder(c.ink, lineWidth: 1) }
-                }
-                .buttonStyle(.plain).padding(.horizontal, Grid.x2)
-                .accessibilityLabel("Capture").accessibilityHint("Say or type what is on your mind")
-                item(.dispatch, "Dispatch", "paperplane")
-                item(.archive, "Archive", "archivebox")
+        let shape = RoundedRectangle(cornerRadius: 30, style: .continuous)
+        HStack(spacing: 2) {
+            item(.desk, "Desk", "tray.full", badge: waiting)
+            item(.schedule, "Schedule", "calendar")
+            // The capture key is the one thing that glows: it is what the app is for.
+            Button { model.open(.capture) } label: {
+                Image(systemName: "mic.fill").font(.system(size: 24, weight: .semibold)).foregroundStyle(c.onSignal)
+                    .frame(width: 64, height: 64)
+                    .background(LinearGradient(colors: [c.signal, Color(hex: 0xF0922E)], startPoint: .topLeading, endPoint: .bottomTrailing), in: Circle())
+                    .overlay { Circle().strokeBorder(c.highContrast ? c.ink : .white.opacity(0.4), lineWidth: 1) }
+                    .shadow(color: c.signal.opacity(c.highContrast ? 0 : 0.6), radius: 12, x: 0, y: 6)
             }
-            .padding(.horizontal, Grid.x1)
+            .buttonStyle(PressStyle()).offset(y: -16).padding(.horizontal, Grid.x1)
+            .accessibilityLabel("Capture").accessibilityHint("Say or type what is on your mind")
+            item(.dispatch, "Dispatch", "paperplane")
+            item(.archive, "Archive", "archivebox")
         }
-        .background(c.paperRaised.ignoresSafeArea(edges: .bottom))
+        .padding(.horizontal, 6).padding(.vertical, 6)
+        .background(c.highContrast ? AnyShapeStyle(c.paperRaised) : AnyShapeStyle(.regularMaterial), in: shape)
+        .overlay { shape.strokeBorder(c.highContrast ? c.edge : c.rule.opacity(0.5), lineWidth: 1) }
+        .shadow(color: .black.opacity(c.highContrast ? 0 : 0.14), radius: 18, x: 0, y: 8)
+        .padding(.horizontal, Grid.x4).padding(.top, 18).padding(.bottom, Grid.x1)
+        .frame(maxWidth: 560)
         // The bar keeps its shape at the largest text sizes; every destination also has a VoiceOver name.
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+    }
+}
+
+/// Today at a glance: how much of the day's work is done.
+private struct DayProgress: View {
+    let done: Int, total: Int
+    @Environment(\.relayColors) private var c
+    @Environment(\.relayReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let fraction = total == 0 ? 0 : Double(done) / Double(total), left = total - done
+        HStack(spacing: Grid.x4) {
+            ZStack {
+                Circle().stroke(c.paper.opacity(0.18), lineWidth: 8)
+                Circle().trim(from: 0, to: fraction).stroke(c.signal, style: StrokeStyle(lineWidth: 8, lineCap: .round)).rotationEffect(.degrees(-90))
+                Text("\(Int((fraction * 100).rounded()))%").font(.system(size: 15, weight: .bold, design: .rounded)).foregroundStyle(c.paper)
+            }
+            .frame(width: 64, height: 64).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(left == 0 ? "All clear for today" : "\(done) of \(total) done today").relay(.title, c.paper)
+                Text(left == 0 ? "Everything for today is done." : done == 0 ? "Start with the easiest one." : left == 1 ? "One to go." : "\(left) to go.")
+                    .relay(.bodySmall, c.paper.opacity(0.75))
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(Grid.x5)
+        .background(c.ink, in: RoundedRectangle(cornerRadius: Radii.slip, style: .continuous))
+        .shadow(color: .black.opacity(c.highContrast ? 0 : 0.18), radius: 14, x: 0, y: 8)
+        .accessibilityElement(children: .combine)
+        .animation(RelayMotion.spec(0.4, reduced: reduceMotion), value: fraction)
     }
 }
 
@@ -164,6 +210,8 @@ struct DeskScreen: View {
             DestinationHeader(title: "Desk", status: "\(Format.date(today)) · \(live.count - inHand) open · \(inHand) in hand") {
                 RelayIconButton("gearshape", "Settings") { model.open(.settings) }
             }
+            let doneToday = model.items.filter { $0.occurrence.status == .DONE && $0.occurrence.completedAt.map { $0.atZone(model.zone).date == today } == true }.count
+            if doneToday + live.count > 0 { DayProgress(done: doneToday, total: doneToday + live.count) }
             if let problem = model.storageProblem { Notice(problem, tone: .exception, title: "Storage") }
             if model.noticesDenied && model.items.contains(where: { !$0.occurrence.status.isTerminal }) {
                 Notice("Notifications are off for Spillway, so slips can't remind you. They still wait here.", tone: .signal, title: "Notices are off") {
@@ -290,7 +338,8 @@ struct ArchiveScreen: View {
                     .buttonStyle(.plain).accessibilityAddTraits(d == drawer ? .isSelected : [])
                 }
             }
-            .overlay { RoundedRectangle(cornerRadius: Radii.control).strokeBorder(c.edge, lineWidth: 1) }
+            .clipShape(RoundedRectangle(cornerRadius: Radii.control, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: Radii.control, style: .continuous).strokeBorder(c.edge, lineWidth: 1) }
             switch drawer {
             case .filed:
                 if filed.isEmpty {

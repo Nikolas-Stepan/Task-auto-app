@@ -17,14 +17,14 @@ public struct RelayColors: Equatable, Sendable {
     public var highContrast = false
 
     public static let light = RelayColors(
-        paper: Color(hex: 0xF2EFE6), paperRaised: Color(hex: 0xFAF8F2), paperSunken: Color(hex: 0xEBE7DC),
+        paper: Color(hex: 0xF1EDE3), paperRaised: Color(hex: 0xFFFDF9), paperSunken: Color(hex: 0xE7E2D5),
         ink: Color(hex: 0x222521), inkMuted: Color(hex: 0x55584F), rule: Color(hex: 0xC8C2B2), edge: Color(hex: 0x7A766B),
         signal: Color(hex: 0xEDB735), onSignal: Color(hex: 0x222521), completion: Color(hex: 0x38684C),
         delegation: Color(hex: 0x2956A3), exception: Color(hex: 0xB84639), onStatus: Color(hex: 0xFAF8F2), isDark: false)
 
     /// Charcoal rather than black; the status hues are lifted so they stay readable as text.
     public static let dark = RelayColors(
-        paper: Color(hex: 0x1C1D1B), paperRaised: Color(hex: 0x262724), paperSunken: Color(hex: 0x141513),
+        paper: Color(hex: 0x161715), paperRaised: Color(hex: 0x242623), paperSunken: Color(hex: 0x0F100F),
         ink: Color(hex: 0xECE8DD), inkMuted: Color(hex: 0xA8A59B), rule: Color(hex: 0x3D3E39), edge: Color(hex: 0x8C897F),
         signal: Color(hex: 0xF0C04F), onSignal: Color(hex: 0x1C1D1B), completion: Color(hex: 0x7DBB95),
         delegation: Color(hex: 0x8FB0EC), exception: Color(hex: 0xEE9384), onStatus: Color(hex: 0x1C1D1B), isDark: true)
@@ -56,9 +56,27 @@ public enum Grid {
     public static let touch: CGFloat = 48
 }
 
-/// Restrained radii: slips are paper, not pills.
+/// Soft corners: slips are cards that sit above the page.
 public enum Radii {
-    public static let slip: CGFloat = 2, control: CGFloat = 4
+    public static let slip: CGFloat = 20, control: CGFloat = 14, tag: CGFloat = 7
+}
+
+public extension View {
+    /// A raised card: soft corners and a shadow that lifts it off the page. High contrast draws a firm border instead.
+    func relayCard(_ c: RelayColors, radius: CGFloat = Radii.slip) -> some View {
+        background(c.paperRaised, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(c.highContrast ? c.edge : c.rule.opacity(c.isDark ? 0.9 : 0.45), lineWidth: 1) }
+            .shadow(color: .black.opacity(c.highContrast ? 0 : c.isDark ? 0.35 : 0.07), radius: 14, x: 0, y: 6)
+    }
+}
+
+/// Buttons sink a little under the finger and spring back.
+public struct PressStyle: ButtonStyle {
+    public init() {}
+    public func makeBody(configuration: Configuration) -> some View {
+        configuration.label.scaleEffect(configuration.isPressed ? 0.95 : 1).opacity(configuration.isPressed ? 0.85 : 1)
+            .animation(.spring(response: 0.25, dampingFraction: 0.6), value: configuration.isPressed)
+    }
 }
 
 /// Display = Space Grotesk, body = Inter, metadata (references, timestamps, field labels) = IBM Plex Mono.
@@ -67,7 +85,7 @@ public struct RelayTextStyle {
     let file: String, size: CGFloat, em: CGFloat, relativeTo: Font.TextStyle, fallback: Font.Weight, monospaced: Bool
 
     public static let timer = RelayTextStyle(file: "plex_mono_medium", size: 64, em: -0.02, relativeTo: .largeTitle, fallback: .medium, monospaced: true)
-    public static let display = RelayTextStyle(file: "space_grotesk_bold", size: 32, em: -0.01, relativeTo: .largeTitle, fallback: .bold, monospaced: false)
+    public static let display = RelayTextStyle(file: "space_grotesk_bold", size: 38, em: -0.02, relativeTo: .largeTitle, fallback: .bold, monospaced: false)
     public static let headline = RelayTextStyle(file: "space_grotesk_bold", size: 24, em: 0, relativeTo: .title, fallback: .bold, monospaced: false)
     public static let title = RelayTextStyle(file: "space_grotesk_medium", size: 18, em: 0, relativeTo: .headline, fallback: .medium, monospaced: false)
     public static let body = RelayTextStyle(file: "inter_regular", size: 16, em: 0, relativeTo: .body, fallback: .regular, monospaced: false)
@@ -148,7 +166,7 @@ public enum RelayMotion {
     public static let quick = 0.12
     /// Fast out, firm stop – like a carriage return. Nil when motion is reduced, so changes are instant.
     public static func spec(_ duration: Double, reduced: Bool) -> Animation? {
-        reduced ? nil : .timingCurve(0.2, 0, 0, 1, duration: duration)
+        reduced ? nil : .spring(response: duration * 1.7, dampingFraction: 0.8)
     }
 }
 
@@ -175,7 +193,7 @@ public struct RelayTheme<Content: View>: View {
             .environment(\.relayReduceMotion, reduceMotion || systemReduceMotion)
             .foregroundStyle(colors.ink)
             .tint(colors.ink)
-            .background(colors.paper.ignoresSafeArea())
+            .background(LinearGradient(colors: [colors.paper, colors.paperSunken], startPoint: .top, endPoint: .bottom).ignoresSafeArea())
             .preferredColorScheme(dark.map { $0 ? .dark : .light })
     }
 }

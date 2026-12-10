@@ -46,6 +46,38 @@ struct TaskSlipFields: View {
     }
 }
 
+/// A slip's when-and-what as small chips, for lists. The slip's own page has the full labelled fields.
+struct SlipChips: View {
+    let item: TaskItem, now: Instant, zone: ZoneId
+    @Environment(\.relayColors) private var c
+
+    private func chip(_ icon: String, _ text: String, _ color: Color? = nil) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: icon).font(.system(size: 12, weight: .semibold)).accessibilityHidden(true)
+            Text(text).relay(.bodySmall).lineLimit(2).multilineTextAlignment(.leading)
+        }
+        .foregroundStyle(color ?? c.inkMuted).padding(.horizontal, 10).padding(.vertical, 5)
+        .background((color ?? c.ink).opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+
+    var body: some View {
+        let o = item.occurrence, t = item.task
+        FlowLayout(spacing: 6) {
+            if let d = t.deadline { chip("calendar", "Due " + Format.deadline(d.value, now.atZone(zone).date)) }
+            if item.isForwarded {
+                chip("paperplane.fill", "With the AI", c.delegation)
+            } else if o.status == .DONE {
+                if let at = o.completedAt { chip("checkmark", "Done " + Format.whenShort(at, now, zone), c.completion) }
+            } else if o.status == .IN_PROGRESS {
+                if let at = o.startedAt { chip("play.fill", "Started " + Format.ago(at, now)) }
+            } else if let at = o.nextReminderAt {
+                chip("bell", "Reminder " + Format.whenShort(at, now, zone))
+            }
+            if let r = t.recurrence { chip("repeat", Format.recurrence(r.value).capitalizedFirst) }
+        }
+    }
+}
+
 /// The status word for a slip header. Neutral wording – being reminded again is not a failure.
 struct TaskStatusTag: View {
     let item: TaskItem
@@ -69,7 +101,7 @@ struct TaskSlip: View {
 
     @ViewBuilder private var face: some View {
         SlipTitle(item.task.shownTitle)
-        TaskSlipFields(item: item, now: model.now, zone: model.zone, compact: compact)
+        SlipChips(item: item, now: model.now, zone: model.zone)
         if let stamp = model.stamps[item.occurrence.id] {
             ConfirmationStamp(stamp.text, tone: stamp.tone).frame(maxWidth: .infinity, alignment: .trailing)
         }
@@ -78,11 +110,12 @@ struct TaskSlip: View {
     var body: some View {
         let o = item.occurrence, inHand = o.status == .IN_PROGRESS
         let live = actions && model.stamps[o.id] == nil && (inHand || (o.status == .OPEN && o.assignee == .USER))
-        let kind = item.task.recurrence != nil ? "Standing order" : "Dispatch slip"
+        // On a list the title and chips say it all; the slip's kind and reference number are on its own page.
+        let kind = item.task.recurrence != nil ? "Standing order" : ""
         let tone: Tone? = item.isForwarded ? .delegation : nil
         let open = { model.open(.occurrence(o.id)) }
         if live {
-            DispatchSlip(kind, ref: item.ref, tone: tone, onTap: open) { TaskStatusTag(item: item) } content: { face } stub: {
+            DispatchSlip(kind, tone: tone, onTap: open) { TaskStatusTag(item: item) } content: { face } stub: {
                 SlipActions {
                     RelayButton("Done", kind: .confirm, icon: "checkmark") { model.done(item) }
                     RelayButton(inHand ? "Not now" : "Later", kind: .secondary, icon: "clock.arrow.circlepath") { model.later(item) }
@@ -98,7 +131,7 @@ struct TaskSlip: View {
                 .padding(.top, Grid.x1)
             }
         } else {
-            DispatchSlip(kind, ref: item.ref, tone: tone, onTap: open) { TaskStatusTag(item: item) } content: { face }
+            DispatchSlip(kind, tone: tone, onTap: open) { TaskStatusTag(item: item) } content: { face }
         }
     }
 }
@@ -137,12 +170,12 @@ struct DestinationHeader<Trailing: View>: View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: Grid.x1) {
                 Text(title).relay(.display, c.ink).accessibilityAddTraits(.isHeader)
-                MonoLabel(status, lines: 3)
+                Text(status).relay(.bodySmall, c.inkMuted).lineLimit(3)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             trailing
         }
-        .padding(.top, Grid.x4)
+        .padding(.top, Grid.x4).padding(.bottom, Grid.x2)
     }
 }
 

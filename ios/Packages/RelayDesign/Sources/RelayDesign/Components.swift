@@ -49,16 +49,18 @@ public struct RelayButton: View {
                 Text(text).relay(.label).lineLimit(2).multilineTextAlignment(.center)
             }
             .foregroundStyle(style.fg)
-            .padding(.horizontal, kind == .quiet ? Grid.x3 : Grid.x4)
+            .padding(.horizontal, kind == .quiet ? Grid.x3 : Grid.x5)
             .padding(.vertical, Grid.x2)
             .frame(minWidth: Grid.touch, minHeight: Grid.touch)
-            .background(style.bg, in: RoundedRectangle(cornerRadius: Radii.control))
+            .background(style.bg, in: RoundedRectangle(cornerRadius: Radii.control, style: .continuous))
             .overlay {
-                if let border = style.border { RoundedRectangle(cornerRadius: Radii.control).strokeBorder(border, lineWidth: 1) }
+                if let border = style.border { RoundedRectangle(cornerRadius: Radii.control, style: .continuous).strokeBorder(border.opacity(kind == .secondary ? 0.55 : 1), lineWidth: 1) }
             }
+            // Filled buttons cast their own colour, so the main action is the first thing the eye finds.
+            .shadow(color: style.border == nil && kind != .quiet && isEnabled ? style.bg.opacity(0.3) : .clear, radius: 8, x: 0, y: 4)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressStyle())
         .opacity(isEnabled ? 1 : 0.4)
     }
 }
@@ -78,7 +80,7 @@ public struct RelayIconButton: View {
             Image(systemName: icon).font(.system(size: 20, weight: .medium)).foregroundStyle(tint ?? c.ink)
                 .frame(width: Grid.touch, height: Grid.touch).contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressStyle())
         .opacity(isEnabled ? 1 : 0.4)
         .accessibilityLabel(description)
     }
@@ -204,12 +206,16 @@ public struct SectionHeader<Trailing: View>: View {
     }
 
     public var body: some View {
-        HStack(spacing: Grid.x3) {
-            MonoLabel(count.map { "\(title) · \($0)" } ?? title, color: c.ink).accessibilityAddTraits(.isHeader)
-            Hairline()
+        HStack(spacing: Grid.x2) {
+            Text(title).relay(.title, c.ink).accessibilityAddTraits(.isHeader)
+            if let count {
+                Text("\(count)").relay(.monoLabel, c.inkMuted).padding(.horizontal, 7).padding(.vertical, 3)
+                    .background(c.paperSunken, in: Capsule()).accessibilityLabel("\(count) slips")
+            }
+            Spacer(minLength: Grid.x2)
             trailing
         }
-        .padding(.top, Grid.x6).padding(.bottom, Grid.x2)
+        .padding(.top, Grid.x5).padding(.bottom, Grid.x1)
     }
 }
 
@@ -230,8 +236,8 @@ public struct StatusTag: View {
             MonoLabel(text, color: filled ? c.onSignal : tone.ink(c))
         }
         .padding(.horizontal, 6).padding(.vertical, 3)
-        .background(filled ? c.signal : .clear, in: RoundedRectangle(cornerRadius: Radii.slip))
-        .overlay { if !filled { RoundedRectangle(cornerRadius: Radii.slip).strokeBorder(tone.ink(c), lineWidth: 1) } }
+        .background(filled ? c.signal : tone.ink(c).opacity(0.1), in: RoundedRectangle(cornerRadius: Radii.tag, style: .continuous))
+        .overlay { if !filled && c.highContrast { RoundedRectangle(cornerRadius: Radii.tag, style: .continuous).strokeBorder(tone.ink(c), lineWidth: 1) } }
         .accessibilityElement(children: .combine)
     }
 }
@@ -253,11 +259,10 @@ public struct Notice<Action: View>: View {
             Text(text).relay(.bodySmall, c.ink).fixedSize(horizontal: false, vertical: true)
             action
         }
-        .padding(Grid.x3).padding(.leading, 3)
+        .padding(Grid.x4)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(c.paperRaised)
-        .overlay(alignment: .leading) { Rectangle().fill(tone.mark(c)).frame(width: 3) }
-        .overlay { RoundedRectangle(cornerRadius: Radii.slip).strokeBorder(c.rule, lineWidth: 1) }
+        .background(tone.mark(c).opacity(tone == .neutral ? 0.06 : 0.13), in: RoundedRectangle(cornerRadius: Radii.control, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: Radii.control, style: .continuous).strokeBorder(tone.mark(c).opacity(c.highContrast ? 1 : 0.35), lineWidth: 1) }
     }
 }
 
@@ -288,15 +293,16 @@ public struct EmptyState<Action: View>: View {
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: Grid.x2) {
-            Image(systemName: icon).font(.system(size: 24)).foregroundStyle(c.inkMuted).accessibilityHidden(true)
-            Text(title).relay(.title, c.ink)
-            Text(message).relay(.bodySmall, c.inkMuted).fixedSize(horizontal: false, vertical: true)
+        VStack(spacing: Grid.x3) {
+            Image(systemName: icon).font(.system(size: 30, weight: .medium)).foregroundStyle(c.ink)
+                .frame(width: 76, height: 76).background(c.signal.opacity(0.28), in: Circle()).accessibilityHidden(true)
+            Text(title).relay(.headline, c.ink).multilineTextAlignment(.center)
+            Text(message).relay(.body, c.inkMuted).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             action.padding(.top, Grid.x2)
         }
-        .padding(Grid.x6)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .overlay { Rectangle().strokeBorder(c.edge, style: StrokeStyle(lineWidth: 1, dash: [6, 5])) }
+        .padding(.horizontal, Grid.x6).padding(.vertical, Grid.x8)
+        .frame(maxWidth: .infinity)
+        .relayCard(c)
     }
 }
 
@@ -336,7 +342,7 @@ public struct OriginMark: View {
     public init(_ origin: Origin) { self.origin = origin }
 
     public var body: some View {
-        let shape = RoundedRectangle(cornerRadius: Radii.slip)
+        let shape = RoundedRectangle(cornerRadius: Radii.tag)
         MonoLabel(origin.label, color: origin == .setByYou ? c.paper : origin == .default ? c.inkMuted : c.ink)
             .padding(.horizontal, 5).padding(.vertical, 2)
             .background(origin == .setByYou ? c.ink : .clear, in: shape)
@@ -427,7 +433,9 @@ public struct DispatchSlip<Status: View, Content: View, Stub: View>: View {
     }
 
     @ViewBuilder private var header: some View {
-        if typeSize.stacksFields {
+        if kind.isEmpty {
+            HStack(spacing: Grid.x2) { status; Spacer(minLength: 0) }
+        } else if typeSize.stacksFields {
             MonoLabel(kind, lines: 2)
             HStack(spacing: Grid.x2) { status; if let ref { MonoLabel(ref) } }
         } else {
@@ -441,7 +449,7 @@ public struct DispatchSlip<Status: View, Content: View, Stub: View>: View {
 
     private var face: some View {
         VStack(alignment: .leading, spacing: Grid.x2) { header; content }
-            .padding(.horizontal, Grid.x4).padding(.vertical, Grid.x3)
+            .padding(.horizontal, Grid.x5).padding(.vertical, Grid.x4)
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
     }
@@ -450,20 +458,19 @@ public struct DispatchSlip<Status: View, Content: View, Stub: View>: View {
         VStack(spacing: 0) {
             Group {
                 if let onTap {
-                    Button(action: onTap) { face }.buttonStyle(.plain)
+                    Button(action: onTap) { face }.buttonStyle(PressStyle())
                         .accessibilityElement(children: .combine).accessibilityHint(tapLabel ?? "Opens the slip")
                 } else { face }
             }
-            .overlay(alignment: .leading) { if let tone { Rectangle().fill(tone.mark(c)).frame(width: 4) } }
+            .overlay(alignment: .leading) { if let tone { Capsule().fill(tone.mark(c)).frame(width: 4).padding(.vertical, Grid.x4).padding(.leading, 6) } }
             if Stub.self != EmptyView.self {
                 Perforation(notch: notch)
                 VStack(alignment: .leading, spacing: Grid.x2) { stub }
-                    .padding(.horizontal, Grid.x3).padding(.bottom, Grid.x3)
+                    .padding(.horizontal, Grid.x4).padding(.bottom, Grid.x4)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .background(c.paperRaised, in: RoundedRectangle(cornerRadius: Radii.slip))
-        .overlay { RoundedRectangle(cornerRadius: Radii.slip).strokeBorder(c.frame, lineWidth: 1) }
+        .relayCard(c)
     }
 }
 
@@ -554,7 +561,7 @@ public struct ConfirmationStamp: View {
             .padding(.horizontal, 10).padding(.vertical, 5)
             .overlay { Rectangle().strokeBorder(color, lineWidth: 1) }
             .padding(3)
-            .overlay { RoundedRectangle(cornerRadius: Radii.slip).strokeBorder(color, lineWidth: 2) }
+            .overlay { RoundedRectangle(cornerRadius: 3).strokeBorder(color, lineWidth: 2) }
             .rotationEffect(.degrees(-6))
             .scaleEffect(landed ? 1 : 1.5)
             .opacity(landed ? 0.94 : 0)
