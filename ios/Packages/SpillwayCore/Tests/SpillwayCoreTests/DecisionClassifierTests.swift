@@ -17,7 +17,7 @@ final class DecisionClassifierTests: XCTestCase {
 
     func testHeldOutCategoryAccuracy() throws {
         let model = try LinearDecisionClassifier.bundled()
-        let heldOut: [(DecisionInput, SpillwayCore.Category)] = [
+        let heldOut: [(DecisionInput, TaskCategory)] = [
             (input("Ring Aunt Maria", 0, people: true), .CALL), (input("Phone the council about parking"), .CALL), (input("Call the electrician", 1), .CALL),
             (input("Text Lukas the address", people: true), .MESSAGE), (input("Email the teacher", 2, people: true), .MESSAGE),
             (input("Reply to the WhatsApp from Zuzana", people: true), .MESSAGE), (input("Pick up the dry cleaning", 1), .ERRAND),

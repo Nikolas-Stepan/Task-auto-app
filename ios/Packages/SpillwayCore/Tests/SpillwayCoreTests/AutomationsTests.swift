@@ -7,7 +7,7 @@ final class AutomationsTests: XCTestCase {
     var now: Instant { at(9, 0) }
     func at(_ h: Int, _ m: Int) -> Instant { ZonedDateTime.of(LocalDate(2025, 12, 10), LocalTime(h, m), zone).toInstant() }
 
-    func d(_ title: String, _ source: String? = nil, category: SpillwayCore.Category? = nil, purchase: Purchase? = nil) -> DraftTask {
+    func d(_ title: String, _ source: String? = nil, category: TaskCategory? = nil, purchase: Purchase? = nil) -> DraftTask {
         DraftTask(localId: "d", title: title, sourceText: source ?? title, purchase: purchase.map { Sourced($0, .USER_STATED) })
             .with { $0.category = category.map { Sourced($0, .AI_SUGGESTED) } }
     }

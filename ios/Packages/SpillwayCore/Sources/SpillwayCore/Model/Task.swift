@@ -21,6 +21,8 @@ public struct Sourced<T: Codable & Hashable & Sendable>: Codable, Hashable, With
 }
 
 public enum Category: String, Codable, CaseIterable, Sendable { case CALL, MESSAGE, ERRAND, PURCHASE, HOME, PLANNING, SOCIAL, WORK, HEALTH, FINANCE, OTHER }
+/// `Category` also names an Objective-C runtime type; use this name outside the package.
+public typealias TaskCategory = Category
 public enum Urgency: String, Codable, CaseIterable, Comparable, Sendable {
     case LOW, NORMAL, HIGH
     public static func < (a: Urgency, b: Urgency) -> Bool { allCases.firstIndex(of: a)! < allCases.firstIndex(of: b)! }
