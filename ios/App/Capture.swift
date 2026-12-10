@@ -105,8 +105,7 @@ final class CaptureModel: ObservableObject {
         let shared = Shared.takeQueued()
         guard !shared.isEmpty, phase == .idle || phase == .saved else { shared.forEach(Shared.queue); return }
         if phase == .saved { reset() }
-        transcript = ([transcript.trimmed] + shared).filter { !$0.isEmpty }.joined(separator: "
-")
+        transcript = ([transcript.trimmed] + shared).filter { !$0.isEmpty }.joined(separator: "\n")
         typing = true
         model.path = []; model.tab = .desk
         model.open(.capture)
