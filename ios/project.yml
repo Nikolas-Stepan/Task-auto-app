@@ -20,6 +20,8 @@ packages:
     path: Packages/SpillwayCore
   SpillwayNative:
     path: Packages/SpillwayNative
+  RelayDesign:
+    path: Packages/RelayDesign
 targets:
   Spillway:
     type: application
@@ -60,6 +62,7 @@ targets:
     dependencies:
       - package: SpillwayCore
       - package: SpillwayNative
+      - package: RelayDesign
   SpillwayTests:
     type: bundle.unit-test
     platform: iOS
