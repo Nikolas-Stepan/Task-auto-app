@@ -152,10 +152,12 @@ struct DeskScreen: View {
         let shown = model.withGhosts { DeskSection.of($0) != nil }
         let bySection = Dictionary(grouping: shown) { DeskSection.of($0) ?? .today }
         let later = model.items.filter { DeskSection.of($0) == nil && ($0.view == .UPCOMING || $0.view == .RECURRING) }.count
-        let inHand = bySection[.inHand]?.count ?? 0
+        // The header counts what is really open; a slip showing its DONE stamp is no longer counted.
+        let live = model.items.filter { DeskSection.of($0) != nil }
+        let inHand = live.filter { DeskSection.of($0) == .inHand }.count
         let today = model.now.atZone(model.zone).date
         SlipPage {
-            DestinationHeader(title: "Desk", status: "\(Format.date(today)) · \(shown.count - inHand) open · \(inHand) in hand") {
+            DestinationHeader(title: "Desk", status: "\(Format.date(today)) · \(live.count - inHand) open · \(inHand) in hand") {
                 RelayIconButton("gearshape", "Settings") { model.open(.settings) }
             }
             if let problem = model.storageProblem { Notice(problem, tone: .exception, title: "Storage") }

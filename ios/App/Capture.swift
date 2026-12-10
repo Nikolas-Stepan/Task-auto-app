@@ -252,10 +252,11 @@ struct ReviewScreen: View {
             SlipPage {
                 VStack(alignment: .leading, spacing: Grid.x2) {
                     if let ex = capture.outcome?.extraction.extractor {
-                        MonoText(ex.kind == .LOCAL_LLM ? "Sorted on this iPhone · \(ex.label)" : "Sorted by the basic rule parser · \(ex.label)")
-                        if ex.kind == .RULES { Notice("The rule parser is literal. Check each slip carefully.", tone: .signal) }
+                        MonoText(ex.kind == .LOCAL_LLM ? "Sorted on this iPhone · \(ex.label)" : "Sorted by the basic parser (no AI model)")
+                        if ex.kind == .RULES { Notice("The basic parser splits your words literally. Check each slip.", tone: .signal) }
                     }
-                    ForEach((capture.outcome?.notices ?? []) + (capture.outcome?.extraction.warnings ?? []), id: \.self) { Notice($0, tone: .signal) }
+                    // The "AI is off" notice repeats the line above when the basic parser did the sorting.
+                    ForEach(((capture.outcome?.notices ?? []) + (capture.outcome?.extraction.warnings ?? [])).filter { !$0.contains("basic parser") }, id: \.self) { Notice($0, tone: .signal) }
                     // How to read the marks on a slip.
                     VStack(alignment: .leading, spacing: Grid.x1) {
                         HStack(spacing: Grid.x2) { OriginMark(.stated); MonoText("from your words") }

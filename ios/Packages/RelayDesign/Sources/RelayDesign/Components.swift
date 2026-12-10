@@ -558,7 +558,7 @@ public struct ConfirmationStamp: View {
             .rotationEffect(.degrees(-6))
             .scaleEffect(landed ? 1 : 1.5)
             .opacity(landed ? 0.94 : 0)
-            .padding(.vertical, Grid.x1) // room for the tilt, so the corners are not clipped by a tight parent
+            .padding(Grid.x1) // room for the tilt, so the corners stay inside a tight parent
             .onAppear {
                 withAnimation(animate ? RelayMotion.spec(RelayMotion.stamp, reduced: reduceMotion) : nil) { landed = true }
             }
