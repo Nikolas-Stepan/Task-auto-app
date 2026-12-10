@@ -11,6 +11,9 @@ enum Route: Hashable {
     case occurrence(String)
     case settings
     case models
+    case providers
+    case job(String)
+    case delegate(String)
 }
 
 /// A stamp shown on a slip for a moment after an action.
@@ -41,6 +44,9 @@ final class AppModel: ObservableObject {
     let calendar = CalendarBusy()
     private(set) lazy var routines = Routines(self)
     private(set) lazy var models = ModelManager(settingsStore)
+    /// nil when storage could not be opened; AI jobs need it.
+    private let rows: RowStore?
+    private(set) lazy var dispatch = Dispatch(rows, self)
     static let uiTest = ProcessInfo.processInfo.arguments.contains("-uitest")
 
     @Published var settings: AppSettings
@@ -69,13 +75,17 @@ final class AppModel: ObservableObject {
         settings = settingsStore.current
         let store: TaskStore
         var problem: String?
+        var opened: RowStore?
         do {
-            store = SQLiteTaskStore(try RowStore(path: Self.uiTest ? NSTemporaryDirectory() + UUID().uuidString + ".db" : Self.databasePath()))
+            let db = try RowStore(path: Self.uiTest ? NSTemporaryDirectory() + UUID().uuidString + ".db" : Self.databasePath())
+            opened = db
+            store = SQLiteTaskStore(db)
         } catch {
             // Keeps the app usable for this session; the Desk says nothing will be kept.
             store = InMemoryTaskStore()
             problem = "Spillway couldn't open its storage, so slips from this session won't be kept. \(error)"
         }
+        rows = opened
         tasks = TaskRepository(store, settingsStore)
         storageProblem = problem
         Format.uses24h = !(DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: .current) ?? "").contains("a")
@@ -85,6 +95,7 @@ final class AppModel: ObservableObject {
         apply(settings)
         reminders.attach(self)
         tick()
+        dispatch.resumeRunnable()
     }
 
     /// The App Group container, so the widget and share extension see the same slips.

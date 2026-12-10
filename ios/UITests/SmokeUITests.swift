@@ -17,6 +17,14 @@ final class SmokeUITests: XCTestCase {
         button.tap()
     }
 
+    /// Lists are lazy, so a button further down exists only once it has been scrolled to.
+    private func scrollAndTap(_ label: String, file: StaticString = #filePath, line: UInt = #line) {
+        let button = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
+        for _ in 0..<12 where !(button.exists && button.isHittable) { app.swipeUp() }
+        XCTAssertTrue(button.exists && button.isHittable, "no button “\(label)” after scrolling", file: file, line: line)
+        button.tap()
+    }
+
     func testTypeSortFileAndActOnASlip() {
         continueAfterFailure = false
         app.launchArguments = ["-uitest"]
@@ -48,17 +56,31 @@ final class SmokeUITests: XCTestCase {
         app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'dentist'")).firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Delivery record"].waitForExistence(timeout: 10) || app.staticTexts["DELIVERY RECORD"].waitForExistence(timeout: 2))
         shot("06-slip-detail")
+        scrollAndTap("Hand to AI")
+        XCTAssertTrue(app.staticTexts["No provider yet"].waitForExistence(timeout: 10))
+        shot("06b-hand-to-ai")
+        tap("Connect a provider")
+        XCTAssertTrue(app.staticTexts["AI providers"].waitForExistence(timeout: 10))
+        shot("06c-providers")
+        tap("Back")
+        tap("Back")
         tap("Back")
 
         tap("Done")
         shot("07-desk-after-done")
         tap("Schedule")
         shot("08-schedule")
+        tap("Dispatch")
+        XCTAssertTrue(app.staticTexts["Nothing forwarded"].waitForExistence(timeout: 10))
+        shot("08b-dispatch")
         tap("Archive")
         shot("09-archive")
         tap("Desk")
         tap("Settings")
         XCTAssertTrue(app.staticTexts["Settings"].waitForExistence(timeout: 10))
         shot("10-settings")
+        scrollAndTap("Manage models")
+        XCTAssertTrue(app.staticTexts["On-device models"].waitForExistence(timeout: 10))
+        shot("11-models")
     }
 }

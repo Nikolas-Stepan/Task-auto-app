@@ -135,10 +135,15 @@ struct TaskDetailScreen: View {
                     remindAt = (o.nextReminderAt ?? model.now.plus(.ofHours(1))).date
                     picking = true
                 }
+                if open { RelayButton("Hand to AI", kind: .delegate, icon: "paperplane") { model.open(.delegate(o.id)) } }
                 RelayButton("Edit", kind: .secondary, icon: "pencil") { editing = t }
                 RelayButton("Remove slip", kind: .destructive, icon: "trash") { confirmRemove = true }
             }
             MonoText("Later and Skip ahead move only the next notice. The deadline changes only if you edit it.")
+        }
+
+        if let job = model.dispatch.job(occurrenceId: o.id) {
+            RelayButton(item.isForwarded ? "Follow the AI job" : "See the AI job", kind: item.isForwarded ? .delegate : .quiet, icon: "paperplane") { model.open(.job(job.id)) }
         }
 
         if let id = t.captureId, let cap = try? model.tasks.capture(id) {
@@ -230,6 +235,10 @@ struct SettingsScreen: View {
                 SettingRow("Speech to text", value: model.models.active(.SPEECH_TO_TEXT)?.displayName ?? "iPhone's own recogniser")
                 SettingRow("Sorting into slips", value: model.settings.useLocalLlm ? model.models.active(.TASK_LLM)?.displayName ?? "Basic parser" : "Basic parser")
                 RelayButton("Manage models", kind: .secondary, icon: "cpu") { model.open(.models) }
+
+                SectionHeader("AI providers")
+                SettingRow("Connected", value: model.settings.providers.isEmpty ? "None" : "\(model.settings.providers.count)")
+                RelayButton("Manage providers", kind: .secondary, icon: "key") { model.open(.providers) }
 
                 SectionHeader("Backups")
                 toggle("Daily backup", "An encrypted copy of your slips, kept in Files › On My iPhone › Spillway.", \.automation.dailyBackup)

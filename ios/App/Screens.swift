@@ -30,6 +30,9 @@ struct Shell: View {
                     case .occurrence(let id): TaskDetailScreen(occurrenceId: id)
                     case .settings: SettingsScreen()
                     case .models: ModelsScreen().environmentObject(model.models)
+                    case .providers: ProvidersScreen()
+                    case .job(let id): JobScreen(jobId: id)
+                    case .delegate(let id): DelegateScreen(occurrenceId: id)
                     }
                 }
                 .safeAreaInset(edge: .bottom, spacing: 0) { ToastBar() }
@@ -332,12 +335,3 @@ struct ArchiveScreen: View {
 
 // MARK: Dispatch
 
-/// Dispatch: work forwarded to an AI provider.
-struct DispatchScreen: View {
-    var body: some View {
-        SlipPage {
-            DestinationHeader("Dispatch", "0 in transit")
-            EmptyState("Nothing forwarded", "Slips you hand to an AI provider are tracked here, with every step and anything that needs your say-so.", icon: "paperplane")
-        }
-    }
-}
