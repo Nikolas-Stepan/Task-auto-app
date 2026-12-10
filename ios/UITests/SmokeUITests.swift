@@ -25,6 +25,40 @@ final class SmokeUITests: XCTestCase {
         button.tap()
     }
 
+    /// The app as a person gets it: real storage, notices, widgets and backups (the walk-through below runs with
+    /// those switched off). Files the testers' five-slip brain dump, which crashed the app in test round 1.
+    func testRealRunFilesFiveSlips() {
+        continueAfterFailure = false
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Desk"].waitForExistence(timeout: 20))
+        tap("Capture")
+        tap("Type instead")
+        let field = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Transcript' AND (elementType == %d OR elementType == %d)",
+                                                                           XCUIElement.ElementType.textView.rawValue, XCUIElement.ElementType.textField.rawValue)).firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        field.typeText("buy milk, eggs and bread at Lidl, call mum tomorrow at 6pm, set an alarm to pay the rent on Friday at 9am, ask Peter for the invoice, text Anna that I will be late")
+        tap("Make slips")
+        XCTAssertTrue(app.staticTexts["Sort the slips"].waitForExistence(timeout: 20))
+        shot("20-real-review")
+
+        // An empty slip added and removed again must not take the app down (iPad tester, round 1).
+        tap("Add slip")
+        for _ in 0..<10 { app.swipeUp() }
+        let removes = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Remove'"))
+        XCTAssertTrue(removes.firstMatch.waitForExistence(timeout: 5))
+        removes.element(boundBy: removes.count - 1).tap()
+        XCTAssertEqual(app.state, .runningForeground, "the app survived adding an empty slip")
+
+        tap("File ")
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
+        if allow.waitForExistence(timeout: 8) { allow.tap() }
+        sleep(3)
+        shot("21-real-filed")
+        XCTAssertEqual(app.state, .runningForeground, "the app is still running after filing")
+        XCTAssertTrue(app.staticTexts["Desk"].waitForExistence(timeout: 10))
+    }
+
     func testTypeSortFileAndActOnASlip() {
         continueAfterFailure = false
         app.launchArguments = ["-uitest"]
@@ -78,6 +112,16 @@ final class SmokeUITests: XCTestCase {
         tap("Desk")
         tap("Settings")
         XCTAssertTrue(app.staticTexts["Settings"].waitForExistence(timeout: 10))
+        // A switch must flip when tapped (three testers in round 1 saw no change).
+        let toggle = app.switches.firstMatch
+        for _ in 0..<8 where !(toggle.exists && toggle.isHittable) { app.swipeUp() }
+        if toggle.exists {
+            let before = toggle.value as? String
+            toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+            sleep(1)
+            XCTAssertNotEqual(toggle.value as? String, before, "the first Settings switch changes when tapped")
+            toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        }
         shot("10-settings")
         scrollAndTap("Manage models")
         XCTAssertTrue(app.staticTexts["On-device models"].waitForExistence(timeout: 10))

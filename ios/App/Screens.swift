@@ -201,7 +201,9 @@ struct DeskScreen: View {
         // A ghost keeps the section it had when its action ran, so the stamp lands where the slip was.
         let shown = model.withGhosts { DeskSection.of($0) != nil }
         let bySection = Dictionary(grouping: shown) { DeskSection.of($0) ?? .today }
-        let later = model.items.filter { DeskSection.of($0) == nil && ($0.view == .UPCOMING || $0.view == .RECURRING) }.count
+        let upNext = model.items.filter { DeskSection.of($0) == nil && $0.occurrence.status == .OPEN && $0.occurrence.assignee == .USER && ($0.view == .UPCOMING || $0.view == .RECURRING) }
+            .sorted { ($0.occurrence.nextReminderAt ?? $0.dueAt ?? .max) < ($1.occurrence.nextReminderAt ?? $1.dueAt ?? .max) }
+        let later = upNext.count
         // The header counts what is really open; a slip showing its DONE stamp is no longer counted.
         let live = model.items.filter { DeskSection.of($0) != nil }
         let inHand = live.filter { DeskSection.of($0) == .inHand }.count
@@ -234,9 +236,11 @@ struct DeskScreen: View {
             }
             if shown.isEmpty {
                 if later > 0 {
-                    EmptyState("Nothing due today", (later == 1 ? "1 slip is" : "\(later) slips are")
-                        + " filed for later. Slips come to the desk on the day they're due or when their reminder arrives.") {
-                        RelayButton("Open Schedule", kind: .secondary, icon: "calendar") { model.goPrimary(.schedule) }
+                    // Freshly filed slips are mostly for later; showing the next few here means filing never looks lost.
+                    Notice("Nothing is due today. These are next – you can still do them now.", title: "Coming up")
+                    ForEach(upNext.prefix(3)) { TaskSlip(item: $0, actions: true) }
+                    if later > 3 {
+                        RelayButton("See all \(later) in Schedule", kind: .secondary, icon: "calendar") { model.goPrimary(.schedule) }
                     }
                 } else {
                     EmptyState("Nothing on the desk", "When something is on your mind, press the yellow key and say or type it. Slips appear here when they're due today.") {

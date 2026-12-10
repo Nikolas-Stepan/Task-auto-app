@@ -75,6 +75,12 @@ jobs:
             -destination "id=$SIM" -derivedDataPath build -resultBundlePath build/Test.xcresult \
             EXCLUDED_ARCHS=x86_64 CODE_SIGNING_REQUIRED=NO 2>&1 | tee build/xcodebuild.log | grep -E "error|warning: unre|Test Case|\*\* |Testing|skipped|implemented in both" || true
           grep -q "TEST SUCCEEDED" build/xcodebuild.log
+      - name: Crash reports
+        if: always()
+        run: |
+          mkdir -p ios/shots/crashes
+          cp ~/Library/Logs/DiagnosticReports/Spillway* ios/shots/crashes/ 2>/dev/null || true
+          for f in ios/shots/crashes/*; do [ -f "$f" ] && { echo "== $f"; head -c 6000 "$f"; }; done; true
       - name: Launch and screenshot
         working-directory: ios
         run: |

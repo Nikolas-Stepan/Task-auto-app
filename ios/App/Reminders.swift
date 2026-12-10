@@ -37,7 +37,7 @@ final class Reminders: NSObject, UNUserNotificationCenterDelegate {
 
     /// Replaces the pending notices with `shots`.
     func schedule(_ shots: [PendingPlanner.Shot], settings: ReminderSettings, zone: ZoneId) {
-        let plan = Dictionary(uniqueKeysWithValues: shots.map { (Self.prefix + $0.id, $0.at) })
+        let plan = Dictionary(shots.map { (Self.prefix + $0.id, $0.at) }, uniquingKeysWith: { first, _ in first })
         guard plan != scheduled else { return }
         center.removePendingNotificationRequests(withIdentifiers: Array(scheduled.keys.filter { plan[$0] == nil }))
         scheduled = plan
