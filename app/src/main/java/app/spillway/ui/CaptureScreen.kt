@@ -105,7 +105,7 @@ fun CaptureScreen(nav: NavController, vm: CaptureViewModel, autoStart: Boolean) 
 
     Column(Modifier.fillMaxSize().imePadding()) {
         BackBar("Incoming dispatch", nav) {
-            if (ui.phase != CapturePhase.IDLE || hasText) RelayButton("Start over", { vm.reset(); elapsed = 0; levels.clear() }, kind = ButtonKind.QUIET)
+            if (ui.phase != CapturePhase.IDLE || hasText) RelayButton("Start over", { vm.reset(); typing = false; elapsed = 0; levels.clear() }, kind = ButtonKind.QUIET)
         }
         Column(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Grid.gutter, vertical = Grid.x3),
@@ -116,8 +116,8 @@ fun CaptureScreen(nav: NavController, vm: CaptureViewModel, autoStart: Boolean) 
                 onRecord = { typing = false; record() }, onStop = ::stop,
                 engine = engineLine(vm, ui.usingSystemRecognizer, ui.sttEngine),
                 onCancel = if (deck == DeckState.READY) null else ({ vm.cancel() }),
-                secondaryKey = if (deck == DeckState.READY && !hasText && !typing) ({
-                    RelayButton("Type instead", { typing = true }, kind = ButtonKind.SECONDARY, icon = RelayIcons.Keyboard)
+                secondaryKey = if (deck != DeckState.PROCESSING && !hasText && !typing) ({
+                    RelayButton("Type instead", { if (deck == DeckState.RECORDING) vm.cancel(); typing = true }, kind = ButtonKind.SECONDARY, icon = RelayIcons.Keyboard)
                 }) else null,
             )
 
@@ -162,10 +162,14 @@ private fun TranscriptEditor(text: String, onChange: (String) -> Unit, label: St
     val focus = remember { FocusRequester() }
     LaunchedEffect(autoFocus) { if (autoFocus) runCatching { focus.requestFocus() } }
     val c = Relay.colors
+    // The field keeps its own copy of the text: fed straight from the view model's flow, fast typing loses or
+    // reorders characters. Changes from outside (a new transcript, Start over) are copied in.
+    var value by remember { mutableStateOf(text) }
+    LaunchedEffect(text) { if (text != value) value = text }
     Column(verticalArrangement = Arrangement.spacedBy(Grid.x1)) {
         MonoLabel(label)
         OutlinedTextField(
-            text, onChange, Modifier.fillMaxWidth().heightIn(min = 160.dp).focusRequester(focus).semantics { contentDescription = label },
+            value, { value = it; onChange(it) }, Modifier.fillMaxWidth().heightIn(min = 160.dp).focusRequester(focus).semantics { contentDescription = label },
             textStyle = Relay.type.body, shape = Radii.slip,
             colors = OutlinedTextFieldDefaults.colors(
                 focusedContainerColor = c.paperRaised, unfocusedContainerColor = c.paperRaised,

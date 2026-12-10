@@ -105,7 +105,7 @@ fun DictationDeck(
             Box(Modifier.width(88.dp))
         }
         // Full width under the keys: in the 88 dp side slot its label wrapped to "Typ e …".
-        if (secondaryKey != null && (onCancel == null || state == DeckState.READY)) {
+        if (secondaryKey != null) {
             Spacer(Modifier.height(Grid.x4))
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { secondaryKey() }
         }

@@ -74,7 +74,11 @@ fun DeskScreen(nav: NavController) {
 
     // withGhosts returns every live slip; only those with a desk section belong here.
     val shown = withGhosts(items, actions.ghosts) { deskSection(it) != null }.filter { deskSection(it) != null }
-    val later = items.count { deskSection(it) == null && (it.view == TaskView.UPCOMING || it.view == TaskView.RECURRING) }
+    val upNext = items.filter {
+        deskSection(it) == null && it.occurrence.status == OccurrenceStatus.OPEN && it.occurrence.assignee == Assignee.USER &&
+            (it.view == TaskView.UPCOMING || it.view == TaskView.RECURRING)
+    }.sortedBy { it.occurrence.nextReminderAt ?: it.dueAt ?: Instant.MAX }
+    val later = upNext.size
     val bySection = shown.groupBy { deskSection(it) }
     val needsYou = jobs.count { it.state == JobState.NEEDS_INPUT }
     val openCount = shown.count { deskSection(it) != DeskSection.IN_HAND }
@@ -96,15 +100,16 @@ fun DeskScreen(nav: NavController) {
                 )
             }
             if (shown.isEmpty()) item(key = "empty") {
-                if (later > 0) EmptyState(
-                    "Nothing due today",
-                    (if (later == 1) "1 slip is" else "$later slips are") + " filed for later. Slips come to the desk on the day they're due or when their reminder arrives.",
-                    action = { RelayButton("Open Schedule", { nav.goPrimary(Dest.SCHEDULE) }, kind = ButtonKind.SECONDARY, icon = RelayIcons.Schedule) },
+                // Freshly filed slips are mostly for later; showing the next few below means filing never looks lost.
+                if (later > 0) Notice(
+                    "Nothing is due today. These are next – you can still do them now.", title = "Coming up",
+                    action = if (later > 3) ({ RelayButton("See all $later in Schedule", { nav.goPrimary(Dest.SCHEDULE) }, kind = ButtonKind.SECONDARY, icon = RelayIcons.Schedule) }) else null,
                 ) else EmptyState(
                     "Nothing on the desk",
                     "When something is on your mind, press the yellow key and talk. Slips appear here when they're due today.",
                 )
             }
+            if (shown.isEmpty()) slipSection("Next", upNext.take(3), now, zone, actions, nav) { delegating = it }
             DeskSection.entries.forEach { section ->
                 val list = bySection[section].orEmpty().let { l ->
                     when (section) {

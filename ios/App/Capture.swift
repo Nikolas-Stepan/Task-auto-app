@@ -310,8 +310,13 @@ struct ReviewScreen: View {
                 }
                 .padding(.top, Grid.x3)
                 if capture.drafts.isEmpty { Notice("No tasks found in that. Add a slip by hand, or go back and edit the transcript.") }
-                ForEach($capture.drafts) { $d in
-                    DraftSlip(draft: $d, n: (capture.drafts.firstIndex { $0.localId == d.localId } ?? 0) + 1, of: capture.drafts.count,
+                // Bound by id, not by position: a position-based binding traps when a slip being edited is removed
+                // or the list is emptied by filing (the crash the testers hit in round 1).
+                ForEach(capture.drafts) { d in
+                    let id = d.localId
+                    let binding = Binding<DraftTask>(get: { capture.drafts.first { $0.localId == id } ?? d },
+                                             set: { new in if let i = capture.drafts.firstIndex(where: { $0.localId == id }) { capture.drafts[i] = new } })
+                    DraftSlip(draft: binding, n: (capture.drafts.firstIndex { $0.localId == d.localId } ?? 0) + 1, of: capture.drafts.count,
                               joins: Merging.targetFor(d, open)?.title)
                 }
             }
