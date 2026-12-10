@@ -23,6 +23,7 @@ struct SpillwayApp: App {
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { model.tick() }
                 if phase == .background {
+                    model.models.unloadAll()
                     // Lets iOS wake the app now and then to record due reminders and re-plan the notices.
                     let request = BGAppRefreshTaskRequest(identifier: "app.spillway.ios.refresh")
                     request.earliestBeginDate = Date(timeIntervalSinceNow: 30 * 60)

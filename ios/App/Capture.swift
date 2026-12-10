@@ -2,7 +2,7 @@ import RelayDesign
 import SpillwayCore
 import SwiftUI
 
-enum CapturePhase { case idle, recording, extracting, review, saved }
+enum CapturePhase { case idle, recording, transcribing, extracting, review, saved }
 
 /// App-scoped so a capture survives moving between the capture and review screens.
 @MainActor
@@ -29,17 +29,48 @@ final class CaptureModel: ObservableObject {
         captureId = UUID().uuidString.lowercased(); originalTranscript = ""; sttEngine = nil
     }
 
-    func record(language: String?) async {
+    private func pipeline(_ model: AppModel) -> CapturePipeline {
+        let s = model.settings
+        let decision: ModelSlot<any DecisionModel>? = s.useDecisionModel ? (try? LinearDecisionClassifier.bundled()).map { m in ModelSlot<any DecisionModel>(acquire: { .ready(m) }) } : nil
+        return CapturePipeline(stt: model.models.speechSlot, llmExtractor: model.models.extractorSlot, decision: decision,
+                               engine: model.tasks.engine(), groupShopping: s.automation.groupShopping)
+    }
+
+    /// Whisper mode: the recording is transcribed after Stop, on this iPhone.
+    private func transcribe(_ model: AppModel) async {
+        let audio = dictation.takeSamples()
+        startedAt = nil
+        guard audio.count > 16000 / 2 else { phase = .idle; typing = true; message = "That was too short to hear. Try again or type."; return }
+        phase = .transcribing
+        var text = "", problem: String?
+        do {
+            switch try await pipeline(model).transcribe(audio, languageHint: model.settings.speechLanguage) {
+            case .text(let heard, let report): text = heard; sttEngine = report.engine
+            case .noModel(let why): problem = why
+            }
+        } catch { problem = "The speech model couldn't transcribe that. \(error)" }
+        phase = .idle
+        originalTranscript = text; transcript = text
+        message = problem ?? (text.isBlank ? "Didn't catch any words. Try again or type." : nil)
+        if text.isBlank { typing = true; sttEngine = nil }
+    }
+
+    func record(_ model: AppModel) async {
+        let language = model.settings.speechLanguage, whisper = model.models.speechSlot != nil
         message = nil
-        guard await dictation.requestPermissions() else {
+        guard await dictation.requestPermissions(speech: !whisper) else {
             typing = true
             message = "Microphone or speech recognition access is off. You can type instead, or allow both in Settings → Spillway."
             return
         }
-        if let reason = dictation.unavailableReason(language) { typing = true; message = reason; return }
+        if !whisper, let reason = dictation.unavailableReason(language) {
+            typing = true; message = reason + " Or download a speech model in Settings › On-device models."
+            return
+        }
         do {
-            try dictation.start(language: language) { [weak self] text, problem in
+            try dictation.start(language: language, whisper: whisper) { [weak self] text, problem in
                 guard let self else { return }
+                if whisper { Task { await self.transcribe(model) }; return }
                 self.phase = .idle; self.startedAt = nil
                 self.originalTranscript = text; self.transcript = text
                 self.sttEngine = text.isBlank ? nil : "iPhone on-device speech recognition"
@@ -63,9 +94,7 @@ final class CaptureModel: ObservableObject {
         let text = transcript.trimmed
         guard !text.isEmpty, phase != .extracting else { return }
         phase = .extracting; message = nil
-        let pipeline = CapturePipeline(stt: nil, llmExtractor: nil, decision: nil, engine: model.tasks.engine(),
-                                       groupShopping: model.settings.automation.groupShopping)
-        let result = await pipeline.extract(text, ExtractionContext(now: .now(), zone: model.zone))
+        let result = await pipeline(model).extract(text, ExtractionContext(now: .now(), zone: model.zone))
         outcome = result; drafts = result.extraction.tasks; editing = []
         phase = .review
         model.open(.review)
@@ -122,13 +151,14 @@ struct CaptureScreen: View {
     private var status: String {
         switch capture.phase {
         case .recording: return "Listening"
+        case .transcribing: return "Writing down what you said"
         case .extracting: return "Sorting into slips"
         default: return capture.transcript.isBlank ? "Ready" : "Ready – check the transcript"
         }
     }
 
     var body: some View {
-        let recording = capture.phase == .recording, busy = capture.phase == .extracting
+        let recording = capture.phase == .recording, busy = capture.phase == .extracting || capture.phase == .transcribing
         let hasText = !capture.transcript.isBlank
         let editor = !recording && !busy && (hasText || capture.typing)
         VStack(spacing: 0) {
@@ -142,7 +172,7 @@ struct CaptureScreen: View {
                         SlipActions {
                             RelayButton(hasText ? "Record again" : "Record", kind: hasText || capture.typing ? .secondary : .signal, icon: "mic.fill") {
                                 focused = false
-                                Task { await capture.record(language: model.settings.speechLanguage) }
+                                Task { await capture.record(model) }
                             }
                             if !editor { RelayButton("Type instead", kind: .secondary, icon: "keyboard") { capture.typing = true; focused = true } }
                         }
@@ -154,7 +184,7 @@ struct CaptureScreen: View {
                         }
                         MonoText("Cancel discards the recording. Audio never leaves this iPhone.")
                     }
-                    if busy { MonoText("Nothing is filed until you check the slips.") }
+                    if busy { MonoText(capture.phase == .transcribing ? "Transcribing on this iPhone. Nothing is sent anywhere." : "Nothing is filed until you check the slips.") }
                     if editor {
                         VStack(alignment: .leading, spacing: Grid.x1) {
                             MonoLabel(capture.sttEngine != nil ? "Transcript" : "Write what's on your mind")

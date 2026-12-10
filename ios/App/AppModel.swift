@@ -10,6 +10,7 @@ enum Route: Hashable {
     case review
     case occurrence(String)
     case settings
+    case models
 }
 
 /// A stamp shown on a slip for a moment after an action.
@@ -39,6 +40,7 @@ final class AppModel: ObservableObject {
     let reminders = Reminders()
     let calendar = CalendarBusy()
     private(set) lazy var routines = Routines(self)
+    private(set) lazy var models = ModelManager(settingsStore)
     static let uiTest = ProcessInfo.processInfo.arguments.contains("-uitest")
 
     @Published var settings: AppSettings

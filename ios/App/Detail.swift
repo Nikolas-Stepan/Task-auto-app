@@ -226,6 +226,11 @@ struct SettingsScreen: View {
                 toggle("Spot repeats", "Offer to make a slip repeat when you keep adding it.", \.automation.spotRepeats)
                 toggle("Follow-ups", "After “ask Peter for …” is done, check back in a few days.", \.automation.followUps)
 
+                SectionHeader("On-device models")
+                SettingRow("Speech to text", value: model.models.active(.SPEECH_TO_TEXT)?.displayName ?? "iPhone's own recogniser")
+                SettingRow("Sorting into slips", value: model.settings.useLocalLlm ? model.models.active(.TASK_LLM)?.displayName ?? "Basic parser" : "Basic parser")
+                RelayButton("Manage models", kind: .secondary, icon: "cpu") { model.open(.models) }
+
                 SectionHeader("Backups")
                 toggle("Daily backup", "An encrypted copy of your slips, kept in Files › On My iPhone › Spillway.", \.automation.dailyBackup)
                 SettingRow("Last backup", value: Backups.lastBackupAt.map { Format.whenShort(Instant(date: $0), model.now, model.zone) } ?? "Never")

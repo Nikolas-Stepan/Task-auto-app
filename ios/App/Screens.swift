@@ -29,6 +29,7 @@ struct Shell: View {
                     case .review: ReviewScreen()
                     case .occurrence(let id): TaskDetailScreen(occurrenceId: id)
                     case .settings: SettingsScreen()
+                    case .models: ModelsScreen().environmentObject(model.models)
                     }
                 }
                 .safeAreaInset(edge: .bottom, spacing: 0) { ToastBar() }
