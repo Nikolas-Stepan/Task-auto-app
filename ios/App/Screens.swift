@@ -74,7 +74,7 @@ struct ToastBar: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(toast.undo == nil ? toast.message : "Undo. " + toast.message)
+            .accessibilityLabel(toast.undo == nil ? tr(toast.message) : tr("Undo") + ". " + tr(toast.message))
             .shadow(color: .black.opacity(0.22), radius: 12, x: 0, y: 5)
             .padding(.horizontal, Grid.x4).padding(.bottom, Grid.x2)
             .frame(maxWidth: 720)

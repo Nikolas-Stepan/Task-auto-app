@@ -171,9 +171,9 @@ private fun DraftSlip(
             ?: FieldRow("Repeats", if (d.recurrenceUnspecified) "Once – nothing said about repeating" else "Once", origin = if (d.recurrenceUnspecified) Origin.DEFAULT else Origin.STATED)
         FieldRow("Owner", "You")
         d.category?.let { FieldRow("Kind", it.value.name.prettyEnum(), origin = it.provenance.origin()) }
-        if (d.people.isNotEmpty()) FieldRow("People", d.people.joinToString { it.value }, origin = d.people.first().provenance.origin())
+        if (d.people.isNotEmpty()) FieldRow("People", d.people.joinToString { it.value }, origin = d.people.first().provenance.origin(), verbatim = true)
         d.purchase?.value?.unitPrice?.let { FieldRow("Amount", it.toString(), origin = d.purchase!!.provenance.origin()) }
-        if (d.constraints.isNotEmpty()) FieldRow("Conditions", d.constraints.joinToString("; "))
+        if (d.constraints.isNotEmpty()) FieldRow("Conditions", d.constraints.joinToString("; "), verbatim = true)
         d.clarifications.filter { it.answer == null }.forEach { Notice(it.question, tone = Tone.SIGNAL, title = "Question – answer in Edit") }
     }
 }

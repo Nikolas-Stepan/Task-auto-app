@@ -86,8 +86,10 @@ fun FieldRow(
     onClick: (() -> Unit)? = null,
     onClickLabel: String? = null,
     valueColor: Color = Relay.colors.ink,
+    verbatim: Boolean = false, // the value is someone's own words: shown as written, never translated
 ) {
     val c = Relay.colors
+    val shown = if (verbatim) value else tr(value)
     val base = modifier
         .fillMaxWidth()
         .then(if (onClick != null) Modifier.defaultMinSize(minHeight = Grid.touch).clickable(role = Role.Button, onClickLabel = onClickLabel, onClick = onClick) else Modifier)
@@ -103,7 +105,7 @@ fun FieldRow(
             Row(Modifier.height(IntrinsicSize.Min)) {
                 OriginBar(origin)
                 Spacer(Modifier.width(Grid.x2))
-                Text(tr(value), Modifier.weight(1f), style = Relay.type.body, color = valueColor)
+                Text(shown, Modifier.weight(1f), style = Relay.type.body, color = valueColor)
             }
         }
         return
@@ -112,7 +114,7 @@ fun FieldRow(
         MonoLabel(label, Modifier.width(76.dp))
         OriginBar(origin)
         Spacer(Modifier.width(Grid.x2))
-        Text(tr(value), Modifier.weight(1f), style = Relay.type.body, color = valueColor, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        Text(shown, Modifier.weight(1f), style = Relay.type.body, color = valueColor, maxLines = 3, overflow = TextOverflow.Ellipsis)
         if (origin != null) OriginMark(origin)
     }
 }

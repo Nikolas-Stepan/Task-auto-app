@@ -40,7 +40,7 @@ struct TaskSlipFields: View {
         if let r = t.recurrence { FieldRow("Repeats", Format.recurrence(r.value).capitalizedFirst, origin: r.provenance.origin) }
         if item.isForwarded { FieldRow("Owner", "AI – forwarded", valueColor: c.delegation) }
         if !compact {
-            if let first = t.people.first { FieldRow("People", t.people.map(\.value).joined(separator: ", "), origin: first.provenance.origin) }
+            if let first = t.people.first { FieldRow("People", t.people.map(\.value).joined(separator: ", "), origin: first.provenance.origin, verbatim: true) }
             if let q = t.clarifications.first(where: { $0.answer == nil }) { Notice(q.question, tone: .signal, title: "Open question") }
         }
     }

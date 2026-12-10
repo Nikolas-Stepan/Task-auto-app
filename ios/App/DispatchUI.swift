@@ -175,7 +175,7 @@ struct JobScreen: View {
         case .approval(_, _, let card, let reason):
             DispatchSlip("Approval needed", tone: .signal) {
                 SlipTitle(card.title, lines: 4)
-                ForEach(card.fields, id: \.self) { FieldRow($0.label, $0.value) }
+                ForEach(card.fields, id: \.self) { FieldRow($0.label, $0.value, verbatim: true) } // exactly what will be used
                 MonoText(reason)
                 if let warning = card.warning { Notice(warning, tone: .exception) }
             } stub: {

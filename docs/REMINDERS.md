@@ -19,7 +19,7 @@ is covered by `ReminderEngineTest`. The Android layer only persists results and 
 | Action | Effect | Counted as |
 |---|---|---|
 | **Later** (swipe left, notification, widget) | Next reminder = now + interval (moved out of quiet hours). | `snoozeCount` |
-| **Skip ahead** | Next reminder = preset target. The presets are chosen by interval bracket: under a day → tomorrow morning; a day up to a week → 3 days; a week or more → 7 days. All three can be changed in Settings, and any target can be picked from the task screen. | `skipAheadCount` |
+| **Skip ahead** | Next reminder = preset target (if that would be earlier than the reminder already planned: the morning after the planned one, or the planned one itself when that morning would pass the deadline; a target picked on the task screen is used as picked). The presets are chosen by interval bracket: under a day → tomorrow morning; a day up to a week → 3 days; a week or more → 7 days. All three can be changed in Settings, and any target can be picked from the task screen. | `skipAheadCount` |
 | **I'll do it now** (swipe right) | Status IN_PROGRESS; reminders pause until a gentle check-in (default after 60 min). | — |
 | **Done** | Closes this occurrence. For a recurring task, creates only the **next** occurrence. | — |
 | **Remind me at…** | One-shot override. | `OVERRIDE_SET` event |

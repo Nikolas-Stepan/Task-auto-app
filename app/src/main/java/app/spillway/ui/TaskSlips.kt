@@ -177,7 +177,7 @@ fun TaskSlipFields(item: TaskItem, now: Instant, zone: ZoneId, compact: Boolean 
     t.recurrence?.let { FieldRow("Repeats", Format.recurrence(it.value).replaceFirstChar { c -> c.uppercase() }, origin = it.provenance.origin()) }
     if (o.assignee == Assignee.AI || o.status == OccurrenceStatus.AI_WORKING) FieldRow("Owner", "AI – forwarded", valueColor = Relay.colors.delegation)
     if (!compact) {
-        if (t.people.isNotEmpty()) FieldRow("People", t.people.joinToString { it.value }, origin = t.people.first().provenance.origin())
+        if (t.people.isNotEmpty()) FieldRow("People", t.people.joinToString { it.value }, origin = t.people.first().provenance.origin(), verbatim = true)
         t.purchase?.value?.unitPrice?.let { FieldRow("Amount", it.toString(), origin = t.purchase!!.provenance.origin()) }
         t.clarifications.firstOrNull { it.answer == null }?.let { Notice(it.question, tone = Tone.SIGNAL, title = "Question") }
     }

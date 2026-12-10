@@ -234,7 +234,7 @@ fun TaskDetailScreen(nav: NavController, occurrenceId: String, openIntent: Strin
 
                 transcript?.let { t ->
                     item(key = "h-said") { SectionHeader("What you said") }
-                    item(key = "said") { Text(tr("“$t”"), style = Relay.type.body, color = Relay.colors.inkMuted) }
+                    item(key = "said") { Text(raw("“$t”"), style = Relay.type.body, color = Relay.colors.inkMuted) }
                 }
 
                 item(key = "h-history") { SectionHeader("Delivery record") }

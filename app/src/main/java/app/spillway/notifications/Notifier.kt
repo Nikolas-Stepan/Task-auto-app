@@ -36,6 +36,8 @@ class Notifier(private val context: Context) {
     private val nm = context.getSystemService(NotificationManager::class.java)
 
     companion object {
+        /** The app's own sentences among job notice texts; everything else there is the AI's wording. */
+        private val FIXED_JOB_TEXT = setOf("Open the receipt to check the result.", "The slip is back on your desk")
         const val CH_REMINDERS = "reminders"
         const val CH_REMINDERS_QUIET = "reminders_quiet"
         const val CH_POPUP = "reminders_popup"
@@ -166,7 +168,7 @@ class Notifier(private val context: Context) {
             val summary = Notification.Builder(context, quietChannel)
                 .setSmallIcon(R.drawable.ic_notification)
                 .setColor(context.getColor(R.color.notif_accent))
-                .setContentTitle("${all.size} slip${if (all.size == 1) "" else "s"} on your desk")
+                .setContentTitle(tr("${all.size} slip${if (all.size == 1) "" else "s"} on your desk"))
                 .setContentText(tr(if (plan.summarised.isEmpty()) "Tap to open the desk" else "+${plan.summarised.size} more on the desk"))
                 .setStyle(style)
                 .setGroup(GROUP).setGroupSummary(true)
@@ -213,7 +215,7 @@ class Notifier(private val context: Context) {
     fun summary(id: Int, d: app.spillway.core.automation.DigestText, silent: Boolean) {
         if (!canPost()) return
         val style = Notification.InboxStyle().setBigContentTitle(tr(d.title))
-        d.lines.take(6).forEach { style.addLine(tr(it)) }
+        d.lines.take(6).forEach { style.addLine(if (" · " in it) tr(it) else it) } // a bare line is a slip title, shown as written
         if (d.lines.size > 6) style.setSummaryText(tr("+${d.lines.size - 6} more on the desk"))
         val n = Notification.Builder(context, CH_SUMMARIES)
             .setSmallIcon(R.drawable.ic_notification)
@@ -322,7 +324,7 @@ class Notifier(private val context: Context) {
                 is PendingInput.Approval -> Triple(CH_AI_ATTENTION, "Authorisation needed: ${p.card.title}", "${job.taskTitle} – ${p.reason}")
                 is PendingInput.Question -> Triple(CH_AI_ATTENTION, "Question about ${job.taskTitle}", p.question)
                 is PendingInput.ConfirmOutcome -> Triple(CH_AI_ATTENTION, "Did it go through?", p.question)
-                null -> Triple(CH_AI_ATTENTION, job.taskTitle, "Needs you")
+                null -> Triple(CH_AI_ATTENTION, "AI needs you: ${job.taskTitle}", "")
             }
             // Only a verified result is called "verified"; anything else says plainly that it was not checked.
             job.state == JobState.COMPLETED -> Triple(
@@ -334,12 +336,14 @@ class Notifier(private val context: Context) {
             job.state == JobState.WORKING -> Triple(CH_AI_PROGRESS, "In transit: ${job.taskTitle}", job.steps.lastOrNull()?.text ?: "")
             else -> { nm.cancel(tag, 0); return }
         }
+        val body = if (text in FIXED_JOB_TEXT) tr(text) else text
         val n = Notification.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(context.getColor(R.color.notif_accent_dispatch))
             .setSubText(refNumber('J', job.id))
-            .setContentTitle(tr(title)).setContentText(tr(text))
-            .setStyle(Notification.BigTextStyle().bigText(tr(text)))
+            // The text is the AI's or the person's own wording; only fixed app sentences in it have a translation.
+            .setContentTitle(tr(title)).setContentText(body)
+            .setStyle(Notification.BigTextStyle().bigText(body))
             .setContentIntent(openIntent(tag.hashCode()) { putExtra(EXTRA_OPEN_JOB, job.id) })
             .setOngoing(job.state == JobState.WORKING)
             .setOnlyAlertOnce(true)

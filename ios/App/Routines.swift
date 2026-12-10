@@ -126,7 +126,7 @@ final class Routines {
             guard let text else { continue }
             let content = UNMutableNotificationContent()
             content.title = tr(text.title)
-            content.body = text.lines.isEmpty ? tr(text.body) : text.lines.prefix(6).map { tr($0) }.joined(separator: "\n")
+            content.body = text.lines.isEmpty ? tr(text.body) : text.lines.prefix(6).map { $0.contains(" · ") ? tr($0) : $0 }.joined(separator: "\n")
             content.threadIdentifier = "summaries"
             if kind == .BRIEFING { content.sound = .default }
             let delay = max(1, Double(at.epochMilli - now.epochMilli) / 1000)

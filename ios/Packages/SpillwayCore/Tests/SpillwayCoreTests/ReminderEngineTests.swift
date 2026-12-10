@@ -140,12 +140,13 @@ final class ReminderEngineTests: XCTestCase {
     }
 
     func testSkipAheadNeverBringsTheReminderCloser() throws {
-        // A daily slip made at noon is next due tomorrow noon; "tomorrow morning" would be sooner, so it goes a morning further.
-        let t = task(preset: .DAILY)
-        let o = engine.createFirstOccurrence(t, at(2025, 10, 25, 12), zone).occurrence
-        let planned = try XCTUnwrap(o.nextReminderAt)
-        let next = try XCTUnwrap(try engine.skipAhead(t, o, at(2025, 10, 25, 12), zone, .tomorrowMorning).occurrence.nextReminderAt)
-        XCTAssertGreaterThan(next, planned)
+        // An hourly slip already moved to the 28th: the usual target (tomorrow morning) would be sooner,
+        // so it goes to the morning after the planned one. A target the person picks is used as picked.
+        let t = task(preset: .HOURLY)
+        var o = engine.createFirstOccurrence(t, at(2025, 11, 25, 12), zone).occurrence
+        o.nextReminderAt = at(2025, 11, 28, 12)
+        XCTAssertEqual(try engine.skipAhead(t, o, at(2025, 11, 25, 12), zone).occurrence.nextReminderAt, at(2025, 11, 29, 8))
+        XCTAssertEqual(try engine.skipAhead(t, o, at(2025, 11, 25, 12), zone, .tomorrowMorning).occurrence.nextReminderAt, at(2025, 11, 26, 8))
     }
 
     func testDaylightSavingFallBack() throws {

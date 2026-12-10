@@ -361,8 +361,9 @@ public struct FieldRow: View {
     @Environment(\.relayColors) private var c
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    public init(_ label: String, _ value: String, origin: Origin? = nil, valueColor: Color? = nil, onTap: (() -> Void)? = nil) {
-        self.label = label; self.value = value; self.origin = origin; self.valueColor = valueColor; self.onTap = onTap
+    /// `verbatim`: the value is someone's own words – shown as written, never translated.
+    public init(_ label: String, _ value: String, origin: Origin? = nil, valueColor: Color? = nil, verbatim: Bool = false, onTap: (() -> Void)? = nil) {
+        self.label = label; self.value = verbatim ? value : tr(value); self.origin = origin; self.valueColor = valueColor; self.onTap = onTap
     }
 
     @ViewBuilder private var bar: some View {
@@ -379,13 +380,13 @@ public struct FieldRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 MonoLabel(label, lines: 2)
                 if let origin { OriginMark(origin) }
-                HStack(spacing: Grid.x2) { bar; Text(tr(value)).relay(.body, valueColor ?? c.ink).fixedSize(horizontal: false, vertical: true) }
+                HStack(spacing: Grid.x2) { bar; Text(verbatim: value).relay(.body, valueColor ?? c.ink).fixedSize(horizontal: false, vertical: true) }
             }
         } else {
             HStack(spacing: Grid.x2) {
                 MonoLabel(label).frame(width: 76, alignment: .leading)
                 bar
-                Text(tr(value)).relay(.body, valueColor ?? c.ink).lineLimit(3).frame(maxWidth: .infinity, alignment: .leading)
+                Text(verbatim: value).relay(.body, valueColor ?? c.ink).lineLimit(3).frame(maxWidth: .infinity, alignment: .leading)
                 if let origin { OriginMark(origin) }
             }
         }

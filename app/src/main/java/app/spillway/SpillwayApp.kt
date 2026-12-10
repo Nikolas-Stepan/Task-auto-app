@@ -84,6 +84,11 @@ class SpillwayApp : Application() {
     lateinit var graph: AppGraph
         private set
 
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (newConfig.locales[0].language != app.spillway.design.I18n.language) app.spillway.design.I18n.load(this)
+    }
+
     override fun onCreate() {
         super.onCreate()
         app.spillway.design.I18n.load(this)

@@ -169,7 +169,7 @@ fun AuthorisationSlip(
         SlipTitle(title)
         SelectionContainer {
             Column(verticalArrangement = Arrangement.spacedBy(Grid.x1)) {
-                fields.forEach { (k, v) -> FieldRow(k, v) }
+                fields.forEach { (k, v) -> FieldRow(k, v, verbatim = true) } // exactly what will be used
             }
         }
         if (warning != null) Notice(warning, tone = Tone.EXCEPTION, title = "Check")

@@ -378,8 +378,8 @@ private struct DraftSlip: View {
                 if let r = d.recurrence { FieldRow("Repeats", Format.recurrence(r.value).capitalizedFirst, origin: r.provenance.origin) }
                 else { FieldRow("Repeats", "Once", origin: d.recurrenceUnspecified ? .default : .stated) }
                 if let k = d.category { FieldRow("Kind", k.value.rawValue.prettyEnum, origin: k.provenance.origin) }
-                if let first = d.people.first { FieldRow("People", d.people.map(\.value).joined(separator: ", "), origin: first.provenance.origin) }
-                if !d.constraints.isEmpty { FieldRow("Conditions", d.constraints.joined(separator: "; ")) }
+                if let first = d.people.first { FieldRow("People", d.people.map(\.value).joined(separator: ", "), origin: first.provenance.origin, verbatim: true) }
+                if !d.constraints.isEmpty { FieldRow("Conditions", d.constraints.joined(separator: "; "), verbatim: true) }
                 ForEach(d.clarifications.filter { $0.answer == nil }, id: \.self) { Notice($0.question, tone: .signal, title: "Open question – fix it in Edit") }
             }
         } stub: {

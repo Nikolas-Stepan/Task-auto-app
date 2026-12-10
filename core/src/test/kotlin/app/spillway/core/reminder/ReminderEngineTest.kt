@@ -307,4 +307,11 @@ class ReminderEngineTest {
         assertEquals(AlertStyle.STANDARD, s.alertFor(calm))
         assertEquals(AlertStyle.ALARM, s.copy(alertStyle = AlertStyle.ALARM).alertFor(urgent))
     }
+
+    @Test fun `skip ahead never brings the reminder closer but a picked target is used as picked`() {
+        val t = task(preset = ReminderPreset.HOURLY)
+        val o = engine.createFirstOccurrence(t, at(2025, 11, 25, 12, 0), zone).occurrence.copy(nextReminderAt = at(2025, 11, 28, 12, 0))
+        assertEquals(at(2025, 11, 29, 8, 0), engine.skipAhead(t, o, at(2025, 11, 25, 12, 0), zone).occurrence.nextReminderAt)
+        assertEquals(at(2025, 11, 26, 8, 0), engine.skipAhead(t, o, at(2025, 11, 25, 12, 0), zone, SkipTarget.TomorrowMorning).occurrence.nextReminderAt)
+    }
 }

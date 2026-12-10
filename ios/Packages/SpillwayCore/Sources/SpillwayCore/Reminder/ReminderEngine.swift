@@ -166,11 +166,16 @@ public struct ReminderEngine {
     /// "Skip ahead": a deliberate larger postponement. Tracked separately from snoozes.
     public func skipAhead(_ task: SlipTask, _ occ: Occurrence, _ now: Instant, _ zone: ZoneId, _ target: SkipTarget? = nil) throws -> Transition {
         try requireActive(occ)
-        // Skipping must never bring the reminder closer: if the usual target is earlier than the one
-        // already planned, go to the morning after the planned one.
+        // The usual target must never bring the reminder closer: if it is earlier than the one already
+        // planned, go to the morning after the planned one – unless that passes a deadline the planned
+        // reminder was still ahead of; then the planned one stays. A target the person picked is used as picked.
         var next = skipAheadTarget(task, now, zone, target)
-        if let planned = occ.nextReminderAt, next < planned { next = waking.startOn(planned.atZone(zone).date.plusDays(1), zone) }
-        let pastDue = dueInstant(task, occ, zone).map { next > $0 } ?? false
+        let due = dueInstant(task, occ, zone)
+        if target == nil, let planned = occ.nextReminderAt, next < planned {
+            let after = waking.startOn(planned.atZone(zone).date.plusDays(1), zone)
+            if let due, planned <= due, after > due { next = planned } else { next = after }
+        }
+        let pastDue = due.map { next > $0 } ?? false
         let updated = bumped(occ) {
             if occ.status == .IN_PROGRESS { $0.status = .OPEN }
             $0.nextReminderAt = next; $0.nextReminderIsOverride = false; $0.skipAheadCount += 1

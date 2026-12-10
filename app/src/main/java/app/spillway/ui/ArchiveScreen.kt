@@ -156,7 +156,7 @@ private fun TranscriptSlip(c: CaptureEntity, open: Boolean, zone: ZoneId, modifi
         onClick = onToggle, onClickLabel = if (open) "Collapse transcript" else "Show full transcript",
     ) {
         MonoText(Instant.ofEpochMilli(c.createdAt).atZone(zone).format(filedFmt) + " · " + (c.sttEngine ?: "typed"))
-        Text(tr(text), style = Relay.type.body, color = Relay.colors.ink, maxLines = if (open) Int.MAX_VALUE else 3)
+        Text(raw(text), style = Relay.type.body, color = Relay.colors.ink, maxLines = if (open) Int.MAX_VALUE else 3)
         if (open) {
             if (c.editedTranscript != null && c.editedTranscript != c.transcript) {
                 SectionHeader("As heard")

@@ -29,6 +29,7 @@ final class SmokeUITests: XCTestCase {
     /// those switched off). Files the testers' five-slip brain dump, which crashed the app in test round 1.
     func testRealRunFilesFiveSlips() {
         continueAfterFailure = false
+        app.launchArguments = ["-AppleLanguages", "(en)"] // the labels below are English
         app.launch()
         XCTAssertTrue(app.staticTexts["Desk"].waitForExistence(timeout: 20))
         tap("Capture")
@@ -71,7 +72,7 @@ final class SmokeUITests: XCTestCase {
 
     func testTypeSortFileAndActOnASlip() {
         continueAfterFailure = false
-        app.launchArguments = ["-uitest"]
+        app.launchArguments = ["-uitest", "-AppleLanguages", "(en)"]
         app.launch()
         XCTAssertTrue(app.staticTexts["Desk"].waitForExistence(timeout: 20))
         shot("01-desk-empty")

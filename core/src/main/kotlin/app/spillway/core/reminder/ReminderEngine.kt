@@ -189,13 +189,16 @@ class ReminderEngine(
     /** "Skip ahead": a deliberate larger postponement. Tracked separately from snoozes. */
     fun skipAhead(task: Task, occ: Occurrence, now: Instant, zone: ZoneId, target: SkipTarget? = null): Transition {
         requireActive(occ)
-        // Skipping must never bring the reminder closer: if the usual target is earlier than the one
-        // already planned, go to the morning after the planned one.
+        // The usual target must never bring the reminder closer: if it is earlier than the one already
+        // planned, go to the morning after the planned one – unless that passes a deadline the planned
+        // reminder was still ahead of; then the planned one stays. A target the person picked is used as picked.
         val planned = occ.nextReminderAt
-        val next = skipAheadTarget(task, now, zone, target).let { t ->
-            if (planned != null && t.isBefore(planned)) waking.startOn(planned.atZone(zone).toLocalDate().plusDays(1), zone) else t
-        }
         val due = dueInstant(task, occ, zone)
+        val next = skipAheadTarget(task, now, zone, target).let { t ->
+            if (target != null || planned == null || !t.isBefore(planned)) return@let t
+            val after = waking.startOn(planned.atZone(zone).toLocalDate().plusDays(1), zone)
+            if (due != null && !planned.isAfter(due) && after.isAfter(due)) planned else after
+        }
         val note = if (due != null && next.isAfter(due)) " (after the due time – deadline unchanged)" else ""
         val updated = occ.copy(
             status = if (occ.status == OccurrenceStatus.IN_PROGRESS) OccurrenceStatus.OPEN else occ.status,

@@ -14,17 +14,18 @@ import java.util.Locale
  */
 object I18n {
     private var exact: Map<String, String> = emptyMap()             // lowercased key → translation
-    private var templates: List<Pair<Regex, String>> = emptyList()
+    private var templates: List<Triple<Regex, String, List<Int>>> = emptyList() // pattern, translation, kind of each gap
     private val cache = HashMap<String, String>()
     var language = "en"; private set
 
     /** Loads the table for the device language from the app's assets. English needs none. */
     fun load(context: Context) {
         val code = Locale.getDefault().language.lowercase().let { if (it == "iw") "he" else it }
-        if (code == "en") return
-        val text = runCatching { context.assets.open("i18n/$code.json").bufferedReader().use { it.readText() } }.getOrNull() ?: return
-        val json = runCatching { JSONObject(text) }.getOrNull() ?: return
-        install(json.keys().asSequence().associateWith { json.optString(it) }, code)
+        // An empty table also clears the previous language after the device language changes.
+        val json = if (code == "en") null else runCatching {
+            JSONObject(context.assets.open("i18n/$code.json").bufferedReader().use { it.readText() })
+        }.getOrNull()
+        if (json == null) install(emptyMap(), "en") else install(json.keys().asSequence().associateWith { json.optString(it) }, code)
     }
 
     @Synchronized fun install(table: Map<String, String>, code: String) {
@@ -35,7 +36,23 @@ object I18n {
         // A pattern with almost no fixed words ("{} – {}") would also match what people wrote themselves.
         templates = live.filterKeys { "{}" in it && it.replace("{}", "").count(Char::isLetter) >= 3 }.entries
             .sortedByDescending { it.key.replace("{}", "").length } // the most specific wording wins
-            .map { (k, v) -> Regex("^" + k.split("{}").joinToString("(.+?)") { Regex.escape(it) } + "$", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)) to v }
+            .map { (k, v) ->
+                val parts = k.split("{}")
+                Triple(Regex("^" + parts.joinToString("(.*?)") { Regex.escape(it) } + "$", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)), v, gapKinds(parts))
+            }
+    }
+
+    /**
+     * 1 = a gap in “quotes” holds a person's own words and is shown as written; 2 = a gap glued to a word
+     * ("slip{}", "{}{} notice") holds an English ending such as "s" or "nd", which a translation drops; 0 = the rest.
+     */
+    internal fun gapKinds(parts: List<String>): List<Int> = (0 until parts.size - 1).map { i ->
+        val before = parts[i]
+        when {
+            before.endsWith("“") -> 1
+            before.lastOrNull()?.isLetter() == true || (before.isEmpty() && i > 0) -> 2
+            else -> 0
+        }
     }
 
     /** Keys are stored trimmed; pieces like " · default" keep their own spacing. */
@@ -50,15 +67,29 @@ object I18n {
         if ((exact.isEmpty() && templates.isEmpty()) || s.length > 400 || s.none { it.isLetter() }) return s
         cache[s]?.let { return it }
         val shouting = s == s.uppercase() && s != s.lowercase()
+        val locale = Locale(language) // Turkish capitals: i → İ
         var out = s
-        val hit = exact[s] ?: exact[s.lowercase()]
-        if (hit != null) out = if (shouting) hit.uppercase() else hit
-        else for ((re, value) in templates) {
+        val asWritten = exact[s]
+        val hit = asWritten ?: exact[s.lowercase()]
+        if (hit != null) out = hit
+        else for ((re, value, kinds) in templates) {
             val m = re.matchEntire(s) ?: continue
-            var filled = value
-            for (gap in m.groupValues.drop(1)) filled = filled.replaceFirst("{}", translate(gap.trim()))
-            out = if (shouting) filled.uppercase() else filled
+            val gaps = m.groupValues.drop(1).mapIndexed { i, g ->
+                val text = g.trim()
+                when (kinds.getOrElse(i) { 0 }) {
+                    1 -> text
+                    2 -> if (text.length <= 2 && text.all(Char::isLetter)) "" else translate(text)
+                    else -> translate(text)
+                }
+            }
+            // Filled piece by piece, so a gap that itself contains "{}" cannot swallow the next one.
+            out = value.split("{}").let { v -> v.mapIndexed { i, piece -> piece + if (i < v.size - 1) gaps.getOrElse(i) { "" } else "" }.joinToString("") }
             break
+        }
+        if (out !== s) {
+            if (shouting) out = out.uppercase(locale)
+            // "Every 3 days" found under the key "every {}days" keeps its capital.
+            else if (asWritten == null && s.first().isUpperCase() && out.firstOrNull()?.isLowerCase() == true) out = out.replaceFirstChar { it.titlecase(locale) }
         }
         if (cache.size < 4000) cache[s] = out
         return out

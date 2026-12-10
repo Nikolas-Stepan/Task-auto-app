@@ -241,7 +241,7 @@ fun JobDetailScreen(nav: NavController, jobId: String) {
                 items(r.artifacts, key = { "a-" + it.title }) { a ->
                     DispatchSlip(kind = "Enclosure") {
                         SlipTitle(a.title)
-                        SelectionContainer { Text(tr(a.content), style = Relay.type.bodySmall, color = Relay.colors.ink) }
+                        SelectionContainer { Text(raw(a.content), style = Relay.type.bodySmall, color = Relay.colors.ink) }
                         a.links.forEach { l -> RelayButton(l, { openUrl(context, l) }, kind = ButtonKind.QUIET) }
                     }
                 }
@@ -288,7 +288,7 @@ fun JobDetailScreen(nav: NavController, jobId: String) {
 private fun LedgerRow(r: ActionRecord) {
     val tone = when (r.status) { ActionStatus.SUCCEEDED -> Tone.NEUTRAL; ActionStatus.FAILED -> Tone.EXCEPTION; ActionStatus.UNKNOWN -> Tone.SIGNAL; ActionStatus.PENDING -> Tone.DEFERRED }
     DispatchSlip(kind = r.tool.replace('_', ' '), status = { StatusTag(r.status.name.prettyEnum(), tone) }) {
-        r.externalRef?.let { FieldRow("Reference", it) }
+        r.externalRef?.let { FieldRow("Reference", it, verbatim = true) }
         r.evidenceKind?.let { FieldRow("Evidence", it.name.prettyEnum()) }
         if (r.status == ActionStatus.UNKNOWN) Note("The result of this action is unknown – it will not be repeated automatically.", attention = true)
     }

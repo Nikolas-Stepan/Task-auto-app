@@ -167,11 +167,20 @@ private fun TranscriptEditor(text: String, onChange: (String) -> Unit, label: St
     // The field keeps its own copy of the text: fed straight from the view model's flow, fast typing loses or
     // reorders characters. Changes from outside (a new transcript, Start over) are copied in.
     var value by remember { mutableStateOf(text) }
-    LaunchedEffect(text) { if (text != value) value = text }
+    // The flow echoes what was typed a frame or more late. An echo of something typed here is not a change
+    // from outside; copying it back would wipe the characters typed since.
+    val sent = remember { ArrayDeque<String>() }
+    LaunchedEffect(text) {
+        when {
+            text == value -> sent.clear()
+            text in sent -> Unit
+            else -> { sent.clear(); value = text }
+        }
+    }
     Column(verticalArrangement = Arrangement.spacedBy(Grid.x1)) {
         MonoLabel(label)
         OutlinedTextField(
-            value, { value = it; onChange(it) }, Modifier.fillMaxWidth().heightIn(min = 160.dp).focusRequester(focus).semantics { contentDescription = label },
+            value, { value = it; sent.addLast(it); if (sent.size > 64) sent.removeFirst(); onChange(it) }, Modifier.fillMaxWidth().heightIn(min = 160.dp).focusRequester(focus).semantics { contentDescription = label },
             textStyle = Relay.type.body, shape = Radii.slip,
             colors = OutlinedTextFieldDefaults.colors(
                 focusedContainerColor = c.paperRaised, unfocusedContainerColor = c.paperRaised,
