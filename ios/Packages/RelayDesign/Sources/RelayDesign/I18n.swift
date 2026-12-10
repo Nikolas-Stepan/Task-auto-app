@@ -41,6 +41,8 @@ public enum I18n {
                 }
             } else { exact[key.lowercased()] = value }
         }
+        // As written wins, so "Every day" and "every day" each keep their own.
+        for (key, value) in table where !value.isEmpty && !key.contains("{}") { exact[key] = value }
         templates = found.sorted { $0.0 > $1.0 }.map { ($0.1, $0.2) } // the most specific wording wins
     }
 
@@ -58,7 +60,7 @@ public enum I18n {
         if let hit = cache[s] { return hit }
         let shouting = s == s.uppercased() && s != s.lowercased()
         var out = s
-        if let hit = exact[s.lowercased()] {
+        if let hit = exact[s] ?? exact[s.lowercased()] {
             out = shouting ? hit.uppercased() : hit
         } else {
             let range = NSRange(s.startIndex..., in: s)

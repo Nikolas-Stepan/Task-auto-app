@@ -85,7 +85,7 @@ def keys():
                 if ' ' not in t and not re.fullmatch(r'[A-Z][a-z]+[.…:]?', t):  # one word: only a capitalised label
                     continue
                 found.add(t)
-    return sorted(found, key=str.lower)
+    return sorted(found, key=lambda k: (k.lower(), k))
 
 
 if __name__ == '__main__':

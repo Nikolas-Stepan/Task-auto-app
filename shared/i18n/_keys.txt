@@ -111,8 +111,8 @@ Backup failed:
 Backup saved
 Backups
 Bad address: {}
-basic parser
 Basic parser
+basic parser
 Basic parser (no AI model)
 Battery
 Became
@@ -293,8 +293,8 @@ Every day
 every day
 Every month
 every month
-every week
 Every week
+every week
 Every year
 Every {}
 every {} weeks
@@ -978,15 +978,15 @@ Your phone has no offline speech pack for this language. Tap Type instead, or in
 {} to go.
 {} today
 {} tokens
-{} upcoming · {} deferred · {} standing
 {} UPCOMING · {} DEFERRED · {} STANDING
+{} upcoming · {} deferred · {} standing
 {} weeks on {}
 {} · about {} on disk · ~{} MB RAM while loaded (estimate)
 {} · model {}
-{} · {} coming up
 {} · {} COMING UP
-{} · {} open · {} in hand
+{} · {} coming up
 {} · {} OPEN · {} IN HAND
+{} · {} open · {} in hand
 {} · {}{} notice
 {} – email {}
 {} – phone {}

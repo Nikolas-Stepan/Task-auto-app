@@ -30,7 +30,8 @@ object I18n {
     @Synchronized fun install(table: Map<String, String>, code: String) {
         language = code; cache.clear()
         val live = table.filterValues { it.isNotEmpty() }
-        exact = live.filterKeys { "{}" !in it }.mapKeys { it.key.lowercase() }
+        val plain = live.filterKeys { "{}" !in it }
+        exact = plain.mapKeys { it.key.lowercase() } + plain // as written first, so "Every day" and "every day" each keep their own
         // A pattern with almost no fixed words ("{} – {}") would also match what people wrote themselves.
         templates = live.filterKeys { "{}" in it && it.replace("{}", "").count(Char::isLetter) >= 3 }.entries
             .sortedByDescending { it.key.replace("{}", "").length } // the most specific wording wins
@@ -50,7 +51,7 @@ object I18n {
         cache[s]?.let { return it }
         val shouting = s == s.uppercase() && s != s.lowercase()
         var out = s
-        val hit = exact[s.lowercase()]
+        val hit = exact[s] ?: exact[s.lowercase()]
         if (hit != null) out = if (shouting) hit.uppercase() else hit
         else for ((re, value) in templates) {
             val m = re.matchEntire(s) ?: continue
