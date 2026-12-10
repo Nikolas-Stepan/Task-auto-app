@@ -125,7 +125,7 @@ final class ReminderEngineTests: XCTestCase {
 
     func testDaylightSavingSpringForwardKeepsWakingStartInLocalTime() throws {
         // Europe: 30 March 2025 clocks jump 02:00 -> 03:00.
-        let t = task(preset: .DAILY)
+        let t = task(preset: .HOURLY)
         let o = engine.createFirstOccurrence(t, at(2025, 3, 29, 21, 30), zone).occurrence
         let next = try XCTUnwrap(try engine.skipAhead(t, o, at(2025, 3, 29, 21, 30), zone, .tomorrowMorning).occurrence.nextReminderAt)
         XCTAssertEqual(next.atZone(zone).time, LocalTime(8, 0))
@@ -139,9 +139,18 @@ final class ReminderEngineTests: XCTestCase {
         XCTAssertEqual(s.atZone(zone).time, LocalTime(3, 15))
     }
 
+    func testSkipAheadNeverBringsTheReminderCloser() throws {
+        // A daily slip made at noon is next due tomorrow noon; "tomorrow morning" would be sooner, so it goes a morning further.
+        let t = task(preset: .DAILY)
+        let o = engine.createFirstOccurrence(t, at(2025, 10, 25, 12), zone).occurrence
+        let planned = try XCTUnwrap(o.nextReminderAt)
+        let next = try XCTUnwrap(try engine.skipAhead(t, o, at(2025, 10, 25, 12), zone, .tomorrowMorning).occurrence.nextReminderAt)
+        XCTAssertGreaterThan(next, planned)
+    }
+
     func testDaylightSavingFallBack() throws {
         // 26 Oct 2025: 03:00 -> 02:00. Waking start 08:00 local is unaffected; the day is 25 h long.
-        let t = task(preset: .DAILY)
+        let t = task(preset: .HOURLY)
         let o = engine.createFirstOccurrence(t, at(2025, 10, 25, 12), zone).occurrence
         let next = try XCTUnwrap(try engine.skipAhead(t, o, at(2025, 10, 25, 12), zone, .tomorrowMorning).occurrence.nextReminderAt)
         XCTAssertEqual(next, at(2025, 10, 26, 8))

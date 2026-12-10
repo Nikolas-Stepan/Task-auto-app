@@ -184,7 +184,7 @@ class ReminderEngineTest {
     @Test
     fun `daylight saving spring forward keeps waking start in local time`() {
         // Europe: 30 March 2025 clocks jump 02:00 -> 03:00.
-        val t = task(preset = ReminderPreset.DAILY)
+        val t = task(preset = ReminderPreset.HOURLY)
         val o = engine.createFirstOccurrence(t, at(2025, 3, 29, 21, 30), zone).occurrence
         val next = engine.skipAhead(t, o, at(2025, 3, 29, 21, 30), zone, SkipTarget.TomorrowMorning).occurrence.nextReminderAt!!
         assertEquals(LocalTime.of(8, 0), next.local().toLocalTime())
@@ -201,7 +201,7 @@ class ReminderEngineTest {
     @Test
     fun `daylight saving fall back`() {
         // 26 Oct 2025: 03:00 -> 02:00. Waking start 08:00 local is unaffected; the day is 25 h long.
-        val t = task(preset = ReminderPreset.DAILY)
+        val t = task(preset = ReminderPreset.HOURLY)
         val o = engine.createFirstOccurrence(t, at(2025, 10, 25, 12, 0), zone).occurrence
         val next = engine.skipAhead(t, o, at(2025, 10, 25, 12, 0), zone, SkipTarget.TomorrowMorning).occurrence.nextReminderAt!!
         assertEquals(at(2025, 10, 26, 8, 0), next)
