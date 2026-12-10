@@ -100,6 +100,18 @@ final class CaptureModel: ObservableObject {
         model.open(.review)
     }
 
+    /// Text handed over from the share sheet or a shortcut lands in the capture box, to be checked like any other.
+    func takeShared(_ model: AppModel) {
+        let shared = Shared.takeQueued()
+        guard !shared.isEmpty, phase == .idle || phase == .saved else { shared.forEach(Shared.queue); return }
+        if phase == .saved { reset() }
+        transcript = ([transcript.trimmed] + shared).filter { !$0.isEmpty }.joined(separator: "
+")
+        typing = true
+        model.path = []; model.tab = .desk
+        model.open(.capture)
+    }
+
     func addBlankDraft() {
         let d = DraftTask(localId: UUID().uuidString.lowercased(), title: "", sourceText: "")
         drafts.append(d); editing.insert(d.localId)

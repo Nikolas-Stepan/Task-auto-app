@@ -57,7 +57,7 @@ final class SmokeUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Delivery record"].waitForExistence(timeout: 10) || app.staticTexts["DELIVERY RECORD"].waitForExistence(timeout: 2))
         shot("06-slip-detail")
         scrollAndTap("Hand to AI")
-        XCTAssertTrue(app.staticTexts["No provider yet"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Connect a provider'")).firstMatch.waitForExistence(timeout: 10))
         shot("06b-hand-to-ai")
         tap("Connect a provider")
         XCTAssertTrue(app.staticTexts["AI providers"].waitForExistence(timeout: 10))

@@ -1,6 +1,7 @@
 import Foundation
 import RelayDesign
 import SpillwayCore
+import WidgetKit
 import SwiftUI
 
 enum Tab: Hashable { case desk, schedule, dispatch, archive }
@@ -99,12 +100,14 @@ final class AppModel: ObservableObject {
     }
 
     /// The App Group container, so the widget and share extension see the same slips.
-    private static func databasePath() -> String {
-        let fm = FileManager.default
-        let dir = fm.containerURL(forSecurityApplicationGroupIdentifier: "group.app.spillway")
-            ?? fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir.appendingPathComponent("spillway.db").path
+    private static func databasePath() -> String { Shared.databasePath() }
+
+    /// Links from the widgets: spillway://capture and spillway://slip/<id>.
+    func handle(_ url: URL) {
+        guard url.scheme == "spillway" else { return }
+        path = []; tab = .desk
+        if url.host == "capture" { open(.capture) }
+        else if url.host == "slip", let id = url.pathComponents.last, items.contains(where: { $0.occurrence.id == id }) { open(.occurrence(id)) }
     }
 
     private func apply(_ s: AppSettings) {
@@ -129,6 +132,7 @@ final class AppModel: ObservableObject {
         let upcoming = (try? tasks.upcomingReminders()) ?? []
         reminders.schedule(PendingPlanner.plan(upcoming, now: .now(), zone: zone, settings: settings.reminders), settings: settings.reminders, zone: zone)
         routines.run()
+        if !Self.uiTest, DeskSnapshot.build(items, now: now, zone: zone).save() { WidgetCenter.shared.reloadAllTimelines() }
         // One encrypted backup a day, made the first time the app runs that day.
         if settings.automation.dailyBackup, !items.isEmpty, !Self.uiTest,
            Backups.lastBackupAt.map({ !Calendar.current.isDateInToday($0) }) ?? true {

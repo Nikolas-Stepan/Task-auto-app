@@ -1,3 +1,4 @@
+import AppIntents
 import BackgroundTasks
 import RelayDesign
 import SpillwayCore
@@ -21,8 +22,9 @@ struct SpillwayApp: App {
             .environmentObject(capture)
             .environmentObject(model.dispatch)
             .onReceive(minute) { _ in model.tick() }
+            .onOpenURL { model.handle($0) }
             .onChange(of: scenePhase) { _, phase in
-                if phase == .active { model.tick() }
+                if phase == .active { model.tick(); capture.takeShared(model) }
                 if phase == .background {
                     model.models.unloadAll()
                     // Lets iOS wake the app now and then to record due reminders and re-plan the notices.
@@ -33,5 +35,25 @@ struct SpillwayApp: App {
             }
         }
         .backgroundTask(.appRefresh("app.spillway.ios.refresh")) { await model.tick() }
+    }
+}
+
+/// "Add to Spillway" in Shortcuts and Siri: the text lands in the capture box, to be checked before filing.
+struct AddToSpillwayIntent: AppIntent {
+    static var title: LocalizedStringResource = "Add to Spillway"
+    static var description = IntentDescription("Hands text to Spillway to sort into slips.")
+    static var openAppWhenRun = true
+    @Parameter(title: "What's on your mind") var text: String
+
+    func perform() async throws -> some IntentResult {
+        Shared.queue(text)
+        return .result()
+    }
+}
+
+struct SpillwayShortcuts: AppShortcutsProvider {
+    static var appShortcuts: [AppShortcut] {
+        AppShortcut(intent: AddToSpillwayIntent(), phrases: ["Add to \(.applicationName)", "Capture in \(.applicationName)"],
+                    shortTitle: "Add to Spillway", systemImageName: "mic")
     }
 }
