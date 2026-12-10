@@ -159,6 +159,13 @@ struct DeskScreen: View {
                 RelayIconButton("gearshape", "Settings") { model.open(.settings) }
             }
             if let problem = model.storageProblem { Notice(problem, tone: .exception, title: "Storage") }
+            if model.noticesDenied && model.items.contains(where: { !$0.occurrence.status.isTerminal }) {
+                Notice("Notifications are off for Spillway, so slips can't remind you. They still wait here.", tone: .signal, title: "Notices are off") {
+                    RelayButton("Open iPhone Settings", kind: .secondary, icon: "gearshape") {
+                        if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                    }
+                }
+            }
             if shown.isEmpty {
                 if later > 0 {
                     EmptyState("Nothing due today", (later == 1 ? "1 slip is" : "\(later) slips are")

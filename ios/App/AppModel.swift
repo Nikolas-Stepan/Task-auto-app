@@ -30,6 +30,8 @@ struct Toast: Identifiable {
 final class AppModel: ObservableObject {
     let settingsStore: SettingsStore
     let tasks: TaskRepository
+    let reminders = Reminders()
+    static let uiTest = ProcessInfo.processInfo.arguments.contains("-uitest")
 
     @Published var settings: AppSettings
     @Published var items: [TaskItem] = []
@@ -44,28 +46,32 @@ final class AppModel: ObservableObject {
     @Published var ghosts: [String: TaskItem] = [:]
     /// Something went wrong reading or writing the database; shown once at the top of the Desk.
     @Published var storageProblem: String?
+    /// The user refused notifications: slips still work, but nothing can remind them.
+    @Published var noticesDenied = false
 
     var zone: ZoneId { .systemDefault }
 
     init() {
-        let uiTest = ProcessInfo.processInfo.arguments.contains("-uitest")
-        let kv: KeyValueStore = uiTest ? InMemoryKeyValueStore() : UserDefaultsStore(suite: "group.app.spillway")
+        let kv: KeyValueStore = Self.uiTest ? InMemoryKeyValueStore() : UserDefaultsStore(suite: "group.app.spillway")
         settingsStore = SettingsStore(kv)
         settings = settingsStore.current
         let store: TaskStore
+        var problem: String?
         do {
-            store = SQLiteTaskStore(try RowStore(path: uiTest ? NSTemporaryDirectory() + UUID().uuidString + ".db" : Self.databasePath()))
+            store = SQLiteTaskStore(try RowStore(path: Self.uiTest ? NSTemporaryDirectory() + UUID().uuidString + ".db" : Self.databasePath()))
         } catch {
             // Keeps the app usable for this session; the Desk says nothing will be kept.
             store = InMemoryTaskStore()
-            storageProblem = "Spillway couldn't open its storage, so slips from this session won't be kept. \(error)"
+            problem = "Spillway couldn't open its storage, so slips from this session won't be kept. \(error)"
         }
         tasks = TaskRepository(store, settingsStore)
+        storageProblem = problem
         Format.uses24h = !(DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: .current) ?? "").contains("a")
         settingsStore.onChange = { [weak self] s in Task { @MainActor in self?.apply(s) } }
-        tasks.onChanged = { [weak self] in Task { @MainActor in self?.refresh() } }
+        tasks.onChanged = { [weak self] in Task { @MainActor in self?.tick() } }
         apply(settings)
-        refresh()
+        reminders.attach(self)
+        tick()
     }
 
     /// The App Group container, so the widget and share extension see the same slips.
@@ -90,6 +96,21 @@ final class AppModel: ObservableObject {
             items = try tasks.items()
             captures = try tasks.captures()
         } catch { storageProblem = "Spillway couldn't read its storage. \(error)" }
+    }
+
+    /// Records reminders that have come due, refreshes the lists and re-plans the notices handed to iOS.
+    func tick() {
+        _ = try? tasks.processDue()
+        refresh()
+        let upcoming = (try? tasks.upcomingReminders()) ?? []
+        reminders.schedule(PendingPlanner.plan(upcoming, now: .now(), zone: zone, settings: settings.reminders), settings: settings.reminders, zone: zone)
+        Task { noticesDenied = await reminders.status() == .denied }
+    }
+
+    /// Asked the first time slips are filed, when it is clear what the notices are for.
+    func askForNotices() {
+        guard !Self.uiTest else { return }
+        Task { await reminders.requestPermission(); tick() }
     }
 
     func open(_ route: Route) { path.append(route) }
@@ -119,6 +140,7 @@ final class AppModel: ObservableObject {
             return
         }
         RelayHaptics.confirm()
+        reminders.clear(id)
         if let s = stamp(result) {
             ghosts[id] = item; stamps[id] = s // the slip as it was, so the stamp lands where it sat
             Task { [weak self, hold] in

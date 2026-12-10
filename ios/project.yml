@@ -75,11 +75,23 @@ targets:
       - target: Spillway
       - package: SpillwayNative
       - package: SpillwayCore
+  SpillwayUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: app.spillway.ios.uitests
+        TEST_TARGET_NAME: Spillway
+    dependencies:
+      - target: Spillway
 schemes:
   Spillway:
     build:
       targets:
         Spillway: all
         SpillwayTests: [test]
+        SpillwayUITests: [test]
     test:
-      targets: [SpillwayTests]
+      targets: [SpillwayTests, SpillwayUITests]

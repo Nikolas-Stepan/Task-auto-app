@@ -103,6 +103,7 @@ final class CaptureModel: ObservableObject {
             RelayHaptics.confirm()
             reset()
             model.goPrimary(.desk)
+            model.askForNotices()
         } catch {
             phase = .review
             message = "Couldn't file the slips. \(error)"

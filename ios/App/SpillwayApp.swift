@@ -18,8 +18,8 @@ struct SpillwayApp: App {
             }
             .environmentObject(model)
             .environmentObject(capture)
-            .onReceive(minute) { _ in model.refresh() }
-            .onChange(of: scenePhase) { _, phase in if phase == .active { model.refresh() } }
+            .onReceive(minute) { _ in model.tick() }
+            .onChange(of: scenePhase) { _, phase in if phase == .active { model.tick() } }
         }
     }
 }

@@ -70,8 +70,8 @@ jobs:
         working-directory: ios
         run: |
           set -o pipefail
-          mkdir -p build
-          xcodebuild test -project Spillway.xcodeproj -scheme Spillway -sdk iphonesimulator \
+          mkdir -p build shots
+          TEST_RUNNER_SHOTS_DIR="$PWD/shots" xcodebuild test -project Spillway.xcodeproj -scheme Spillway -sdk iphonesimulator \
             -destination "id=$SIM" -derivedDataPath build -resultBundlePath build/Test.xcresult \
             EXCLUDED_ARCHS=x86_64 CODE_SIGNING_REQUIRED=NO 2>&1 | tee build/xcodebuild.log | grep -E "error|warning: unre|Test Case|\*\* |Testing|skipped|implemented in both" || true
           grep -q "TEST SUCCEEDED" build/xcodebuild.log

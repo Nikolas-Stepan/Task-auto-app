@@ -40,4 +40,19 @@ final class TaskRepositoryTests: XCTestCase {
         settings.update { $0.haptics = false }
         XCTAssertFalse(settings.current.haptics)
     }
+
+    func testPendingNoticesCoverEverySlipFirstThenFollowUpsInsideWakingHours() throws {
+        try repo.saveCapture(capture(), [draft("d1", "Water the plants"), draft("d2", "Call the bank")])
+        let items = try repo.upcomingReminders()
+        XCTAssertEqual(items.count, 2)
+        let shots = PendingPlanner.plan(items, now: now, zone: zone, settings: ReminderSettings(), cap: 5)
+        XCTAssertEqual(shots.count, 5)
+        XCTAssertEqual(Set(shots.filter { $0.index == 0 }.map(\.item.occurrence.id)).count, 2)
+        XCTAssertTrue(shots.allSatisfy { $0.at > now })
+        XCTAssertEqual(shots.map(\.at), shots.map(\.at).sorted())
+        let night = ZonedDateTime.of(LocalDate(2025, 12, 10), LocalTime(21, 50), zone).instant
+        let late = PendingPlanner.plan(items.map { var i = $0; i.occurrence.nextReminderAt = night; i.task.reminder = ReminderPolicy(interval: .ofMinutes(30), preset: .EVERY_30_MIN); return i },
+                                       now: now, zone: zone, settings: ReminderSettings())
+        XCTAssertEqual(late.count, 2, "follow-ups after 22:00 are not scheduled")
+    }
 }
