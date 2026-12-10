@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -173,7 +174,7 @@ fun StatusTag(text: String, tone: Tone, modifier: Modifier = Modifier) {
 /** A notice block with a tone bar on the leading edge. Use for engine notes, blockers, permission hints. */
 @Composable
 fun Notice(text: String, modifier: Modifier = Modifier, tone: Tone = Tone.NEUTRAL, title: String? = null, action: (@Composable () -> Unit)? = null) {
-    Row(modifier.fillMaxWidth().height(IntrinsicSize.Min).background(Relay.colors.paperRaised).border(1.dp, Relay.colors.rule, Radii.slip)) {
+    Row(modifier.fillMaxWidth().height(IntrinsicSize.Min).clip(Radii.control).background(Relay.colors.paperRaised).border(1.dp, Relay.colors.rule, Radii.control)) {
         Box(Modifier.width(3.dp).fillMaxHeight().background(tone.mark()))
         Column(Modifier.padding(Grid.x3).weight(1f), verticalArrangement = Arrangement.spacedBy(Grid.x1)) {
             if (title != null) Row(verticalAlignment = Alignment.CenterVertically) {

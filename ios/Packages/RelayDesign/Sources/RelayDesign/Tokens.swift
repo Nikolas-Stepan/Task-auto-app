@@ -66,6 +66,7 @@ public extension View {
     func relayCard(_ c: RelayColors, radius: CGFloat = Radii.slip) -> some View {
         background(c.paperRaised, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
             .overlay { RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(c.highContrast ? c.edge : c.rule.opacity(c.isDark ? 0.9 : 0.45), lineWidth: 1) }
+            .compositingGroup()
             .shadow(color: .black.opacity(c.highContrast ? 0 : c.isDark ? 0.35 : 0.07), radius: 14, x: 0, y: 6)
     }
 }

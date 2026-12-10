@@ -40,9 +40,9 @@ data class RelayColors(
 ) {
     companion object {
         val Light = RelayColors(
-            paper = Color(0xFFF2EFE6),
-            paperRaised = Color(0xFFFAF8F2),
-            paperSunken = Color(0xFFEBE7DC),
+            paper = Color(0xFFF1EDE3),
+            paperRaised = Color(0xFFFFFDF9),
+            paperSunken = Color(0xFFE7E2D5),
             ink = Color(0xFF222521),
             inkMuted = Color(0xFF55584F),
             rule = Color(0xFFC8C2B2),
@@ -58,9 +58,9 @@ data class RelayColors(
 
         /** Charcoal rather than black; the status hues are lifted so they stay readable as text. */
         val Dark = RelayColors(
-            paper = Color(0xFF1C1D1B),
-            paperRaised = Color(0xFF262724),
-            paperSunken = Color(0xFF141513),
+            paper = Color(0xFF161715),
+            paperRaised = Color(0xFF242623),
+            paperSunken = Color(0xFF0F100F),
             ink = Color(0xFFECE8DD),
             inkMuted = Color(0xFFA8A59B),
             rule = Color(0xFF3D3E39),

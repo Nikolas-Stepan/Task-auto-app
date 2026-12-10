@@ -47,7 +47,7 @@ fun ConfirmationStamp(text: String, modifier: Modifier = Modifier, tone: Tone = 
         modifier
             .semantics { contentDescription = text; liveRegion = LiveRegionMode.Polite }
             .graphicsLayer { scaleX = scale.value; scaleY = scale.value; this.alpha = alpha.value * 0.94f; rotationZ = -6f }
-            .border(2.dp, color, Radii.slip)
+            .border(2.dp, color, Radii.tag)
             .padding(3.dp)
             .drawBehind { drawRect(color, style = Stroke(1.dp.toPx())) }
             .padding(horizontal = 10.dp, vertical = 5.dp),

@@ -25,17 +25,18 @@ object Grid {
     val touch = 48.dp
 }
 
-/** Restrained radii: slips are paper, not pills. */
+/** Soft corners: slips are cards that sit above the page. `tag` is for small marks (status tags, stamps). */
 object Radii {
     val none = RoundedCornerShape(0.dp)
-    val slip = RoundedCornerShape(2.dp)
-    val control = RoundedCornerShape(4.dp)
+    val slip = RoundedCornerShape(20.dp)
+    val control = RoundedCornerShape(14.dp)
+    val tag = RoundedCornerShape(7.dp)
 }
 
 val RelayShapes = Shapes(
-    extraSmall = RoundedCornerShape(2.dp),
-    small = RoundedCornerShape(2.dp),
-    medium = RoundedCornerShape(4.dp),
-    large = RoundedCornerShape(4.dp),
-    extraLarge = RoundedCornerShape(4.dp),
+    extraSmall = RoundedCornerShape(7.dp),
+    small = RoundedCornerShape(7.dp),
+    medium = RoundedCornerShape(14.dp),
+    large = RoundedCornerShape(20.dp),
+    extraLarge = RoundedCornerShape(20.dp),
 )

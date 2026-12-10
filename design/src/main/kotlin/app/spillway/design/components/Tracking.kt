@@ -192,7 +192,7 @@ fun ConfirmationReceipt(
     stamp: Boolean = true,
 ) {
     val c = Relay.colors
-    val frame = if (verified) Modifier.border(1.dp, c.completion, Radii.slip) else Modifier.drawBehind {
+    val frame = if (verified) Modifier.border(1.dp, c.completion, Radii.tag) else Modifier.drawBehind {
         drawRect(c.edge, style = Stroke(1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))))
     }
     Box(modifier.fillMaxWidth()) {

@@ -23,7 +23,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
@@ -55,8 +57,8 @@ fun OriginMark(origin: Origin, modifier: Modifier = Modifier) {
     val c = Relay.colors
     val base = modifier.padding(start = Grid.x2)
     when (origin) {
-        Origin.STATED -> MonoLabel(origin.label, base.border(1.dp, c.ink, Radii.slip).padding(horizontal = 5.dp, vertical = 2.dp), c.ink)
-        Origin.SET_BY_YOU -> MonoLabel(origin.label, base.background(c.ink, Radii.slip).padding(horizontal = 5.dp, vertical = 2.dp), c.paper)
+        Origin.STATED -> MonoLabel(origin.label, base.border(1.dp, c.ink, Radii.tag).padding(horizontal = 5.dp, vertical = 2.dp), c.ink)
+        Origin.SET_BY_YOU -> MonoLabel(origin.label, base.background(c.ink, Radii.tag).padding(horizontal = 5.dp, vertical = 2.dp), c.paper)
         Origin.SUGGESTED -> MonoLabel(
             origin.label,
             base.drawBehind {
@@ -150,7 +152,10 @@ fun DispatchSlip(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val c = Relay.colors
-    Column(modifier.fillMaxWidth().background(c.paperRaised, Radii.slip).border(1.dp, if (c.highContrast) c.edge else c.rule, Radii.slip)) {
+    Column(
+        modifier.fillMaxWidth().shadow(if (c.highContrast) 0.dp else 6.dp, Radii.slip).clip(Radii.slip).background(c.paperRaised)
+            .border(1.dp, if (c.highContrast) c.edge else c.rule.copy(alpha = 0.5f), Radii.slip),
+    ) {
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
             if (tone != null) Box(Modifier.width(4.dp).fillMaxHeight().background(tone.mark()))
             Column(
