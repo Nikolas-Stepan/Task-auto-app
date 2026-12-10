@@ -1,3 +1,4 @@
+import BackgroundTasks
 import RelayDesign
 import SpillwayCore
 import SwiftUI
@@ -19,7 +20,16 @@ struct SpillwayApp: App {
             .environmentObject(model)
             .environmentObject(capture)
             .onReceive(minute) { _ in model.tick() }
-            .onChange(of: scenePhase) { _, phase in if phase == .active { model.tick() } }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { model.tick() }
+                if phase == .background {
+                    // Lets iOS wake the app now and then to record due reminders and re-plan the notices.
+                    let request = BGAppRefreshTaskRequest(identifier: "app.spillway.ios.refresh")
+                    request.earliestBeginDate = Date(timeIntervalSinceNow: 30 * 60)
+                    try? BGTaskScheduler.shared.submit(request)
+                }
+            }
         }
+        .backgroundTask(.appRefresh("app.spillway.ios.refresh")) { await model.tick() }
     }
 }

@@ -18,6 +18,12 @@ struct SlipStamp: Equatable {
     var tone: Tone
 }
 
+struct RepeatOffer: Identifiable {
+    let task: SlipTask
+    let suggestion: RepeatDetector.Suggestion
+    var id: String { task.id }
+}
+
 /// A short message above the bottom bar, with Undo when the action can be taken back.
 struct Toast: Identifiable {
     let id = UUID()
@@ -31,6 +37,8 @@ final class AppModel: ObservableObject {
     let settingsStore: SettingsStore
     let tasks: TaskRepository
     let reminders = Reminders()
+    let calendar = CalendarBusy()
+    private(set) lazy var routines = Routines(self)
     static let uiTest = ProcessInfo.processInfo.arguments.contains("-uitest")
 
     @Published var settings: AppSettings
@@ -48,6 +56,8 @@ final class AppModel: ObservableObject {
     @Published var storageProblem: String?
     /// The user refused notifications: slips still work, but nothing can remind them.
     @Published var noticesDenied = false
+    /// "You add this every week – make it repeat?" Offered once per task, on the Desk.
+    @Published var repeatOffers: [RepeatOffer] = []
 
     var zone: ZoneId { .systemDefault }
 
@@ -69,6 +79,7 @@ final class AppModel: ObservableObject {
         Format.uses24h = !(DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: .current) ?? "").contains("a")
         settingsStore.onChange = { [weak self] s in Task { @MainActor in self?.apply(s) } }
         tasks.onChanged = { [weak self] in Task { @MainActor in self?.tick() } }
+        tasks.busyUntil = { [calendar] in calendar.busyUntil($0) }
         apply(settings)
         reminders.attach(self)
         tick()
@@ -104,6 +115,12 @@ final class AppModel: ObservableObject {
         refresh()
         let upcoming = (try? tasks.upcomingReminders()) ?? []
         reminders.schedule(PendingPlanner.plan(upcoming, now: .now(), zone: zone, settings: settings.reminders), settings: settings.reminders, zone: zone)
+        routines.run()
+        // One encrypted backup a day, made the first time the app runs that day.
+        if settings.automation.dailyBackup, !items.isEmpty, !Self.uiTest,
+           Backups.lastBackupAt.map({ !Calendar.current.isDateInToday($0) }) ?? true {
+            _ = try? Backups.backupNow(tasks, zone: zone)
+        }
         Task { noticesDenied = await reminders.status() == .denied }
     }
 

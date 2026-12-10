@@ -88,6 +88,7 @@ final class CaptureModel: ObservableObject {
         )
         do {
             let summary = try model.tasks.saveCapture(capture, keep)
+            model.repeatOffers += summary.repeats.map { RepeatOffer(task: $0.task, suggestion: $0.suggestion) }
             model.refresh()
             let ids = Set(summary.all.map(\.id)), n = summary.all.count
             // Say where the slips went: a slip due later is in Schedule, not on today's Desk.

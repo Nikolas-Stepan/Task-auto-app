@@ -166,6 +166,18 @@ struct DeskScreen: View {
                     }
                 }
             }
+            ForEach(model.repeatOffers) { offer in
+                Notice("You've added “\(offer.task.title)” \(offer.suggestion.times) times, about \(offer.suggestion.label).", tone: .deferred, title: "Make it repeat?") {
+                    SlipActions {
+                        RelayButton("Repeat \(offer.suggestion.label)", kind: .secondary, icon: "repeat") {
+                            try? model.tasks.makeRecurring(offer.task.id, offer.suggestion.frequency, offer.suggestion.interval)
+                            model.repeatOffers.removeAll { $0.id == offer.id }
+                            model.show("“\(offer.task.title)” now repeats \(offer.suggestion.label)")
+                        }
+                        RelayButton("No thanks", kind: .quiet) { model.repeatOffers.removeAll { $0.id == offer.id } }
+                    }
+                }
+            }
             if shown.isEmpty {
                 if later > 0 {
                     EmptyState("Nothing due today", (later == 1 ? "1 slip is" : "\(later) slips are")

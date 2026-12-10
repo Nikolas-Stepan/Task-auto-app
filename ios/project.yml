@@ -50,6 +50,9 @@ targets:
         NSAlarmKitUsageDescription: Spillway rings an alarm for reminders you mark as alarms.
         BGTaskSchedulerPermittedIdentifiers: [app.spillway.ios.refresh, app.spillway.ios.jobs]
         UIBackgroundModes: [fetch, processing]
+        # Backups appear under "On My iPhone › Spillway" in Files.
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
     entitlements:
       path: App/Spillway.entitlements
       properties:

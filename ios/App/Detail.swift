@@ -167,6 +167,17 @@ struct SettingsScreen: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.relayColors) private var c
 
+    @State private var showCode = false
+
+    /// A time-of-day setting as the Date a DatePicker wants.
+    private func time(_ key: WritableKeyPath<AppSettings, LocalTime>) -> Binding<Date> {
+        let today = model.now.atZone(model.zone).date
+        return Binding(get: { ZonedDateTime.of(today, model.settings[keyPath: key], model.zone).instant.date }, set: { picked in
+            let t = Instant(date: picked).atZone(model.zone).time
+            model.update { $0[keyPath: key] = LocalTime(t.hour, t.minute) }
+        })
+    }
+
     private func toggle(_ title: String, _ detail: String? = nil, _ key: WritableKeyPath<AppSettings, Bool>) -> some View {
         ToggleRow(title, isOn: Binding(get: { model.settings[keyPath: key] }, set: { v in model.update { $0[keyPath: key] = v } }), detail: detail)
     }
@@ -190,11 +201,52 @@ struct SettingsScreen: View {
                 toggle("Reduce motion", "Stamps and slips appear without movement.", \.reduceMotion)
                 toggle("Haptics", "A tap when a slip is filed or stamped.", \.haptics)
 
+                SectionHeader("Reminders")
+                DatePicker(selection: time(\.reminders.wakingHours.start), displayedComponents: .hourAndMinute) {
+                    Text("Day starts").relay(.body, c.ink)
+                }
+                .frame(minHeight: Grid.touch)
+                DatePicker(selection: time(\.reminders.wakingHours.end), displayedComponents: .hourAndMinute) {
+                    Text("Day ends").relay(.body, c.ink)
+                }
+                .frame(minHeight: Grid.touch)
+                MonoText("Slips only remind you between these times, unless a slip is set to ring anyway.")
+                Hairline()
+
                 SectionHeader("Automations")
+                toggle("Morning briefing", "One notice at the start of your day with what is on the desk.", \.automation.morningBriefing)
+                toggle("Evening carry-over", "What is still waiting at the end of the day moves to tomorrow morning.", \.automation.eveningCarryOver)
+                toggle("Sunday review", "A weekly count of what was done and what keeps being pushed back.", \.automation.weeklyReview)
+                ToggleRow("Hold notices during calendar events", isOn: Binding(get: { model.settings.automation.calendarAware && model.calendar.allowed }, set: { on in
+                    model.update { $0.automation.calendarAware = on }
+                    if on { Task { if await !model.calendar.request() { model.show("Calendar access is off – allow it in iPhone Settings › Spillway.") } } }
+                }), detail: "Reads your calendar on this iPhone to see when you are busy. Nothing is sent anywhere.")
                 toggle("Merge duplicates", "Saying something that is already on the desk updates that slip.", \.automation.mergeDuplicates)
                 toggle("Group shopping", "Plain “buy …” items become one list you can tick off.", \.automation.groupShopping)
                 toggle("Spot repeats", "Offer to make a slip repeat when you keep adding it.", \.automation.spotRepeats)
                 toggle("Follow-ups", "After “ask Peter for …” is done, check back in a few days.", \.automation.followUps)
+
+                SectionHeader("Backups")
+                toggle("Daily backup", "An encrypted copy of your slips, kept in Files › On My iPhone › Spillway.", \.automation.dailyBackup)
+                SettingRow("Last backup", value: Backups.lastBackupAt.map { Format.whenShort(Instant(date: $0), model.now, model.zone) } ?? "Never")
+                SlipActions {
+                    RelayButton("Back up now", kind: .secondary, icon: "arrow.down.doc") {
+                        do { try Backups.backupNow(model.tasks, zone: model.zone); model.show("Backup saved") } catch { model.show("Backup failed. \(error)") }
+                    }
+                    RelayButton(showCode ? "Hide recovery code" : "Show recovery code", kind: .quiet) { showCode.toggle() }
+                }
+                if showCode {
+                    Notice("Write this down. A backup can only be opened with it.", tone: .signal, title: "Recovery code")
+                    Text(Backups.recoveryCode()).relay(.mono, c.ink).textSelection(.enabled)
+                }
+                if let newest = Backups.files().first {
+                    RelayButton("Restore \(newest.lastPathComponent)", kind: .secondary, icon: "arrow.up.doc") {
+                        do {
+                            let n = try Backups.restore(newest, code: Backups.recoveryCode(), into: model.tasks)
+                            model.show(n == 1 ? "Restored 1 slip" : "Restored \(n) slips")
+                        } catch { model.show("\(error)") }
+                    }
+                }
 
                 SectionHeader("About")
                 MonoText("Spillway \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") · slips and audio stay on this iPhone.")
