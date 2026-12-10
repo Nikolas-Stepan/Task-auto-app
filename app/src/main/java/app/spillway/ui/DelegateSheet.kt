@@ -1,5 +1,6 @@
 package app.spillway.ui
 
+import app.spillway.design.tr
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -95,28 +96,28 @@ fun DelegateSheet(item: TaskItem, onDismiss: () -> Unit, onStarted: (String) -> 
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Do with AI", style = MaterialTheme.typography.titleLarge)
-            Text(item.task.title, style = MaterialTheme.typography.bodyLarge)
+            Text(tr("Do with AI"), style = MaterialTheme.typography.titleLarge)
+            Text(app.spillway.design.raw(item.task.title), style = MaterialTheme.typography.bodyLarge)
 
             if (settings.providers.isEmpty()) {
                 Note("No AI provider is set up. Add one with your own API key – Spillway never picks or pays for one on its own.")
-                Button(onClick = { onDismiss(); nav.navigate("providers") }, Modifier.padding(bottom = 16.dp)) { Text("Set up a provider") }
+                Button(onClick = { onDismiss(); nav.navigate("providers") }, Modifier.padding(bottom = 16.dp)) { Text(tr("Set up a provider")) }
             } else if (showDisclosure && provider != null) {
                 val search = if (graph.secrets.has(BRAVE_KEY_REF)) "Brave Search API" else null
                 PrivacyDisclosure.build(provider, settings.policy, search).forEach { s ->
-                    Text(s.heading, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-                    s.lines.forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium) }
+                    Text(tr(s.heading), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                    s.lines.forEach { Text(tr("• $it"), style = MaterialTheme.typography.bodyMedium) }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Button(onClick = {
                         graph.settings.update { it.copy(disclosureAccepted = it.disclosureAccepted + provider.id) }
                         showDisclosure = false
                         go()
-                    }, enabled = !starting) { Text("I understand – start") }
-                    TextButton(onClick = { showDisclosure = false }) { Text("Back") }
+                    }, enabled = !starting) { Text(tr("I understand – start")) }
+                    TextButton(onClick = { showDisclosure = false }) { Text(tr("Back")) }
                 }
             } else {
-            Text("Provider", style = MaterialTheme.typography.titleSmall)
+            Text(tr("Provider"), style = MaterialTheme.typography.titleSmall)
             settings.providers.forEach { p ->
                 Row(
                     Modifier.fillMaxWidth().selectable(p.id == providerId, role = Role.RadioButton) { providerId = p.id },
@@ -124,28 +125,28 @@ fun DelegateSheet(item: TaskItem, onDismiss: () -> Unit, onStarted: (String) -> 
                 ) {
                     RadioButton(p.id == providerId, onClick = null)
                     Column(Modifier.padding(start = 8.dp)) {
-                        Text("${p.displayName} · ${p.model}")
+                        Text(tr("${p.displayName} · ${p.model}"))
                         Note(p.billingLabel)
                     }
                 }
             }
             if (provider != null && !hasKey) Note("No API key saved for ${provider.displayName}. Add it in Settings → AI providers.", attention = true)
 
-            Text("What should it do?", style = MaterialTheme.typography.titleSmall)
+            Text(tr("What should it do?"), style = MaterialTheme.typography.titleSmall)
             OutcomeKind.entries.forEach { o ->
                 Row(Modifier.fillMaxWidth().selectable(o == outcome, role = Role.RadioButton) { outcome = o }, verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(o == outcome, onClick = null); Text(outcomeChoice(o), Modifier.padding(start = 8.dp))
+                    RadioButton(o == outcome, onClick = null); Text(tr(outcomeChoice(o)), Modifier.padding(start = 8.dp))
                 }
             }
-            OutlinedTextField(extra, { extra = it }, Modifier.fillMaxWidth(), label = { Text("Anything else it should know? (optional)") })
+            OutlinedTextField(extra, { extra = it }, Modifier.fillMaxWidth(), label = { Text(tr("Anything else it should know? (optional)")) })
             Note("Sending, booking and buying follow your rules in Settings → AI permissions; anything else waits for your approval. Reminders pause while it works.")
             error?.let { Note(it, color = MaterialTheme.colorScheme.error) }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(bottom = 16.dp)) {
                 Button(
                     onClick = { if (provider!!.id in settings.disclosureAccepted) go() else showDisclosure = true },
                     enabled = provider != null && hasKey && !starting,
-                ) { Text(if (starting) "Starting…" else "Start") }
-                OutlinedButton(onClick = onDismiss) { Text("Cancel") }
+                ) { Text(tr(if (starting) "Starting…" else "Start")) }
+                OutlinedButton(onClick = onDismiss) { Text(tr("Cancel")) }
             }
             }
         }

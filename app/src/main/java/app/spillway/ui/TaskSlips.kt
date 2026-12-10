@@ -1,5 +1,6 @@
 package app.spillway.ui
 
+import app.spillway.design.tr
 import app.spillway.data.shownTitle
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
@@ -140,7 +141,7 @@ class DeskActions(
 
     private suspend fun offerUndo(id: String, message: String, undo: TaskAction.Undo?) {
         if (undo == null) { snackbar.showSnackbar(message, duration = SnackbarDuration.Short); return }
-        val res = snackbar.showSnackbar(message, actionLabel = "Undo", duration = SnackbarDuration.Long)
+        val res = snackbar.showSnackbar(message, actionLabel = tr("Undo"), duration = SnackbarDuration.Long)
         if (res == SnackbarResult.ActionPerformed) { clear(id); graph.tasks.act(id, undo) }
     }
 }
@@ -250,8 +251,8 @@ private fun SlipStub(item: TaskItem, actions: DeskActions, onForward: (() -> Uni
         Box {
             RelayIconButton(RelayIcons.More, "More actions", { menu = true })
             DropdownMenu(menu, { menu = false }) {
-                if (!inHand) DropdownMenuItem(text = { Text("Start now") }, onClick = { menu = false; actions.start(item) })
-                DropdownMenuItem(text = { Text("Skip ahead") }, onClick = { menu = false; actions.skipAhead(item) })
+                if (!inHand) DropdownMenuItem(text = { Text(tr("Start now")) }, onClick = { menu = false; actions.start(item) })
+                DropdownMenuItem(text = { Text(tr("Skip ahead")) }, onClick = { menu = false; actions.skipAhead(item) })
             }
         }
     }

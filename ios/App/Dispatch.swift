@@ -1,3 +1,4 @@
+import RelayDesign
 import Contacts
 import EventKit
 import Foundation
@@ -361,7 +362,7 @@ final class Dispatch: ObservableObject {
         model.tick()
         if let notice, UIApplication.shared.applicationState != .active {
             let content = UNMutableNotificationContent()
-            content.title = job.taskTitle; content.body = "Dispatch: \(notice)"
+            content.title = job.taskTitle; content.body = tr("Dispatch: \(notice)")
             content.sound = .default; content.threadIdentifier = "dispatch"
             content.userInfo = ["occ": job.occurrenceId]
             UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "job:" + job.id, content: content, trigger: nil))

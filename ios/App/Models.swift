@@ -229,12 +229,12 @@ struct ModelsScreen: View {
                 else if spec.recommended { StatusTag("Recommended", .signal) }
             } content: {
                 SlipTitle(spec.displayName)
-                Text(spec.description).relay(.body, c.inkMuted)
+                Text(tr(spec.description)).relay(.body, c.inkMuted)
                 MonoText("Licence: \(spec.license.name) · needs about \(spec.estimatedRamMb) MB of memory")
                 if let note = spec.notes { MonoText(note) }
                 if have?.verified == false { MonoText("Installed without a checksum to compare against.") }
                 if let p = models.progress[spec.id] {
-                    ProgressView(value: p).tint(c.ink).accessibilityLabel("Downloading \(spec.displayName)")
+                    ProgressView(value: p).tint(c.ink).accessibilityLabel(tr("Downloading \(spec.displayName)"))
                     MonoText("Downloading · \(Int(p * 100))%")
                 }
                 if let problem = models.problems[spec.id] { Notice(problem, tone: .exception) }

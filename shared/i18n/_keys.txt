@@ -1,0 +1,1009 @@
+(after the due time – deadline unchanged)
+(from {})
+({} added to a slip you already had)
++{} more
++{} more on the desk
++{} more – open the desk
+, {} waiting
+. Reminders stop for tonight; deadlines are unchanged.
+. The newest {} are kept.
+1 day
+1 hour
+1 ORDER BY n DESC
+1 slip
+\b(buy|order|purchase|get me|pick up|book|pay for|top up)\b
+\b(no rush|not urgent|low priority|whenever i can|whenever you can|no hurry)\b
+\bpop[- ]?up\b
+A check-back on an earlier slip you marked done.
+a default
+A forwarded dispatch is waiting for your answer or authorisation.
+a guess – check it
+A tap when a slip is filed or stamped.
+A task can override this in its reminder settings. Do Not Disturb still applies unless you allow Spillway in it.
+A weekly count of what was done and what keeps being pushed back.
+About
+About you
+About you (only read by AI jobs that need it)
+Actions on record
+Add
+Add a merchant rule
+Add a model by URL
+Add AI provider
+Add an event to the user's calendar. Times are local ISO date-times.
+Add Brave key
+Add key
+Add person
+Add repeats of an open task to it instead of making a duplicate
+Add slip
+Add to Spillway
+Add to {}
+Added by Spillway
+Added by you.
+Added to your calendar
+Address
+After “ask Peter for …” is done, check back in a few days.
+After “I'll do it now”, check in
+AI couldn't finish
+AI finished – check the result and mark done
+AI is working on it
+AI is working on this task
+AI job cancelled
+AI job failed
+AI jobs
+AI needs you: {}
+AI needs your input
+AI permissions
+AI permissions – what it may do without asking
+AI providers
+AI providers and keys
+AI – forwarded
+Alarm
+Alarm rings for
+Alarm: rings on the alarm volume and fills the screen (also when locked) until you answer; after the ring time it stays as a silent notice.
+Alert
+All AI jobs (Dispatch)
+All clear for today
+all day {}
+All ticked – done
+Allow sending SMS directly (otherwise messages open in your app for you to send)
+Allowed
+Allowed to the people below
+Allowed – alarm reminders can fill the screen.
+Allowed – reminders fire on time (within about a minute).
+Already on your desk
+Also said: {}
+Amount
+An encrypted copy of your slips, kept in Files › On My iPhone › Spillway.
+Android decides final delivery. Spillway sets one alarm for the next reminder plus a 15-minute safety check, and re-plans after reboot, time-zone changes and app updates. Some manufacturer battery savers (including Samsung's "sleeping apps") can still delay or block them – see docs/REMINDERS.md.
+Android on-device recogniser
+Android on-device speech recognition
+Animations follow the system “Remove animations” setting.
+Anthropic (Claude)
+Anthropic and OpenAI search with their own tools. For xAI and compatible endpoints, a Brave Search API key lets jobs search the web (billed by Brave). Without one, those jobs can only open pages you or the AI already know.
+Anything already done (a sent message, a placed order) stays done. Reminders for the slip resume.
+Anything else it should know? (optional)
+Anything else worth keeping
+Anything to add (optional)
+API key
+API key for {}
+Appearance
+Approval needed
+Approvals, questions and confirmations for AI jobs
+Approve
+Apr
+Archive
+As heard
+Ask about a slip after it's pushed back
+Ask me each time
+Asked the first time you record.
+At a set time
+at {}
+at {} each
+Aug
+Authorisation needed: {}
+Authorisation slip
+Authorise exactly this
+Automations
+Back
+Back up now
+Backup failed. {}
+Backup failed:
+Backup saved
+Backups
+Bad address: {}
+basic parser
+Basic parser
+Basic parser (no AI model)
+Battery
+Became
+Billed per use by the provider. A Claude, ChatGPT or Grok subscription is not used here – only the API key you enter.
+Blocked
+Brave Search
+Brave Search API
+Brave Search API key
+Brave Search key
+Bring your own API key. Usage is billed by that provider to your account. Spillway never switches to another provider or a paid fallback on its own. Keys are encrypted with the Android Keystore and never put in prompts or logs.
+Built in · ready
+Buying is off. Spillway on iPhone never pays for anything.
+By hand
+Calendar
+Calendar access is not granted.
+Calendar access is not granted. Ask the user about their availability instead.
+Calendar access is off – allow it in iPhone Settings › Spillway.
+Calendar event
+Calendar event created and verified.
+Call the dentist tomorrow, buy milk and eggs…
+call|ring|phone|text|message|email|e-mail|whatsapp|meet|visit|ask|tell|remind|thank|congratulate|invite|contact|write to|reply to|talk to|see
+Cancel
+Cancel discards the recording. Audio never leaves this iPhone.
+Cancel discards the recording. Audio never leaves this phone.
+Cancel download
+Cancel the job
+Cancelled
+Cancelling hands the slip back to you. Anything already done stays done and is listed below.
+Capture
+Capture a dispatch
+Capture in {}
+Carried to tomorrow morning
+Carried to tomorrow morning: {}
+Carrier
+Carry on
+Category
+Check
+Check for {}'s answer about {}
+Check for {}'s reply about {}
+Check if {} paid {}
+Check if {} returned {}
+Check if {} sent {}
+Check the result before relying on it.
+Check this
+Checked against a pinned {} after download.
+Checked against the SHA-256 Hugging Face publishes for the file.
+Checked against the SHA-256 you entered.
+Checking…
+Clear
+Close
+Closed
+Closed dispatch
+Collapse transcript
+Collapses the transcript
+Coming up
+Completed by AI
+Conditions
+confidence {}%
+Confirm what happened
+Confirmation receipt
+Connect
+Connect a provider
+Connect an AI provider with your own key first. Spillway has no server and no account: your iPhone talks to the provider directly.
+Connect an AI provider with your own key, then open a slip and choose Hand to AI. Every step is tracked here, and nothing is sent or bought without your say-so.
+Connected
+Connected {}
+Contacts access is not granted. Ask the user for the number or address.
+Copied
+Copy
+Couldn't be completed
+Couldn't cancel. {}
+Couldn't encrypt the backup.
+Couldn't file the slips. {}
+Couldn't finish
+Couldn't finish: {}
+Couldn't forward the slip. {}
+Couldn't open the microphone.
+Couldn't open the microphone. You can type instead.
+Couldn't prepare the backup key.
+Couldn't recognise that. Try again or type.
+Couldn't restore that file
+Couldn't save. {}
+Couldn't start: {}
+Couldn't store the model. {}
+Created
+Creating events
+Currency (ISO code)
+Custom: {}
+d MMM
+Daily
+Daily and weekly summaries
+Daily backup
+Dark
+Data
+Date
+Day ends
+Day starts
+Dec
+Decision model {} – categories and reminder suggestions use defaults.
+Decisions
+Decline
+Default
+Default (
+Default reminder frequency
+Defaults
+Deferred
+Deferred (Later)
+Deferred (Skip ahead)
+Deferred ×{}
+Delete
+Delete {}?
+Delivered
+Delivered and verified
+Delivery record
+Desk
+Details
+Details not stated
+Dictate by typing
+Dictate smaller steps
+Dictation
+Did it go through?
+Did it happen?
+Didn't catch any words. Try again or type.
+Didn't catch anything
+Dietary needs
+Direct SMS is off (Settings), so messages always open in your app for you to press send.
+Direct SMS is on (Settings). Other channels open in your app for you to send.
+Discard
+Discard partial file
+Disconnect
+Dispatch
+Dispatch slip
+Dispatch – in transit
+Dispatch – needs you
+Dispatch: {}
+Do with AI
+Don't enter card numbers or gift-card codes here – only the order or confirmation number.
+Done
+Done and verified
+Done by
+Done earlier
+Done editing
+Done – next one is scheduled
+Download
+Download failed: {}
+Download stopped. {}
+Download · {}
+Downloading {}
+Downloading · {}%
+Draft
+Draft ready – not sent
+Draft ready{} · written on this phone
+Draft saved (not sent): to {} via {}: {}
+Drafts are written on this phone only – never by a paid service – and are never sent: you open them in your own Messages or Email app. They need the on-device language model.
+Drop it
+Drops down over whatever you're doing, with sound, every time
+Due
+Due today
+e.g. 50 € for a dinner
+e.g. somewhere quiet, under 40 €
+e.g. vegetarian
+Edit
+Edited
+EEE d MMM
+EEE d MMM · HH:mm
+Elapsed {} seconds
+Enclosure
+Encrypted backup every day to Download/Spillway Backups
+end must be after start
+End, local ISO date-time
+Evening carry-over
+Evening sweep: move today's unfinished reminders to tomorrow morning
+Event not found after saving
+Event title
+Every
+Every 2 weeks
+Every day
+every day
+Every month
+every month
+every week
+Every week
+Every year
+Every {}
+every {} weeks
+every {}days
+every {}month
+every {}week
+every {}year
+Everything for today is done.
+Evidence
+Exact alarms
+Failed
+Failed to load last time: {}
+Fastest, least accurate. For low storage.
+Feb
+File 1 slip
+File {} slips
+Filed
+Filed 1 slip
+Filed {} slips
+Filed · forwarded
+Finished – check the result
+Finished – not verified
+first reminder {} ago
+First: {} at {}
+Fix
+Follow the AI job
+Fonts
+Food needs
+for {}
+Forward to AI
+Forward to {}
+Forwarded
+Forwarded dispatch
+Forwarded slip
+Forwarded to AI
+Forwarded to {}
+Forwarded work returned
+Forwarded – see Receipts
+Forwarding…
+Free space: {} · RAM: {} MB. Models load one at a time, only while they're needed, and are released straight after.
+Frees about {}. You can download it again later.
+Fri
+Friday
+From
+from your words
+from {}
+Full-screen alarms
+Gather “buy …” items into one shopping list per shop
+General task
+Gentle nudges for your tasks
+Get louder as a deadline gets close (pop-up 3 h before, alarm in the last hour)
+Gift cards and other orders finish as “ordered – delivery not yet confirmed”. Spillway cannot see delivery or redemption, so it never reports them. Gift-card codes are removed from anything sent to the AI and from logs.
+Good balance of speed and accuracy for short dictation in many languages.
+Good morning – {}
+Group shopping
+Grouped {} items into a shopping list.
+h:mm a
+Hand to AI
+Handed to the user to send via {}.
+Hands text to Spillway to sort into slips.
+Haptic feedback
+Haptics
+Has a date
+Has a deadline
+Heard with {}. Correct anything it got wrong – the original is kept in Archive.
+Held back
+Held during a calendar event
+Held until waking hours
+Hide recovery code
+Hide transcript
+High contrast
+Hold notices during calendar events
+Hold reminders while a calendar event is on (alarms still ring)
+Home city
+How far you'll travel (km)
+How reminders get your attention
+I understand – start
+If missed
+In hand
+In progress
+In progress – we'll check in later
+In transit
+In transit: {}
+In use
+in {} days
+Incoming dispatch
+Input level
+Installed
+Installed without a checksum to compare against.
+Installed · in use
+Interests (comma separated)
+Interval
+iPhone on-device speech recognition
+iPhone's own recogniser
+Issued {}
+It may have been removed on another screen.
+It may have been removed.
+Its key is deleted from this phone. Jobs that use it will stop with an error instead of switching to another provider.
+Jan
+job {}: stored v{}, writing v{}
+Jul
+Jun
+just now
+Keep
+Keep going
+keep until done
+Key
+Key saved (…{})
+Kind
+Last backup
+Later
+Later and Skip ahead move only the next notice. The deadline changes only if you edit it.
+Later: {}
+Laya was the requested decision model. It is not shipped: see docs/MODELS.md for the exact blocker. This classifier is a small linear model, not an LLM.
+Let AI jobs prepare orders
+Licence: {}
+Licence: {} · needs about {} MB of memory
+Light
+List
+List the user's calendar events between two local date-times (ISO, e.g. 2025-12-13T00:00).
+List · {} of {}
+Listening
+Loading…
+Look things up on the web
+Look up a person in the user's contacts by name. Returns phone numbers and e-mail addresses.
+Make default
+Make it repeat?
+Make slips
+Make “{}” repeat {}?
+Manage models
+Manage providers
+Mar
+Match the device
+Max orders
+Max per order, incl. fees
+May
+Merchant
+Merchant (as named in orders)
+Merchant rule
+Merge duplicates
+Message text
+Messages
+Microphone
+Microphone access was denied. You can type instead, or allow it in system settings.
+Microphone or speech recognition access is off. You can type instead, or allow both in Settings → Spillway.
+Microphone permission is needed
+Microphone permission is needed to record.
+Missed {}
+Missed {} and {} later occurrence(s)
+MIT (OpenAI Whisper weights; ggml conversion by whisper.cpp)
+Model
+Model downloads
+Model id
+Models
+Models run on this iPhone. Your voice and your words are not sent anywhere. Spillway works without them: you can type, and the basic parser sorts your words.
+Models – download, verify, delete
+Mon
+Monday
+Monthly on day {}
+More accurate, roughly 3× slower than base. Better for accents and mixed languages.
+More actions
+Morning briefing
+Morning briefing when your waking hours start
+Morning briefing, evening carry-over and the Sunday review
+move on to the next
+Name (optional)
+Name as the user said it, e.g. 'Mum' or 'Anna'
+Names and words to listen for (helps spelling)
+Needs calendar access to see your meetings. Nothing is uploaded.
+Needs you
+Needs your say-so
+Never
+Next
+next notice
+Next occurrence
+Next reminder
+Next reminder set by you
+Next:
+No
+No AI provider is set up. Add one with your own API key – Spillway never picks or pays for one on its own.
+No API key saved for {}. Add it in Settings → AI providers.
+No app here can send that – use Copy
+No backup yet.
+No checksum
+No checksum – will be marked unverified.
+No contact matches "{}". Ask the user.
+No date
+No deadline
+No events in that range.
+No evidence was returned. Check this yourself before relying on it.
+No graph
+No key saved
+No occurrence found for {} within search window
+No provider yet
+No providers yet.
+No receipts
+No speech model installed yet – type your thoughts, or download one in Models.
+No speech model is set up. Type your thoughts instead, or install one in Models.
+No speech model – type, or install Whisper in Settings
+No tasks found in that. Add a slip by hand, or go back and edit the transcript.
+No tasks recognised – add them manually.
+No thanks
+No time
+No transcripts
+No writable calendar on this iPhone.
+None
+Not allowed – Android may deliver reminders several minutes late.
+Not created
+Not enough free space on this iPhone for {}.
+Not found
+Not installed
+Not mentioned – one-off
+Not now
+Not recording
+Not supported on this phone: {}
+not ticked
+Not verified
+Note
+Notes
+Nothing filed yet
+Nothing forwarded
+Nothing happens until you approve. Declining tells the AI to find another way or stop.
+Nothing is due today. These are next – you can still do them now.
+Nothing is filed until you check the slips.
+Nothing on the desk
+Nothing scheduled ahead
+Nothing yet.
+Notice delivered
+Notices are off
+Notices are paused while the AI works on this, until it finishes or needs you.
+Notices stop and it leaves your lists. Its record is kept.
+NOTICES {} · LATER {} · SKIP AHEAD {}
+Notices {} · Later {} · Skip ahead {}
+Notification
+Notification: an ordinary notice, grouped and rate-limited.
+Notifications
+Notifications and timing
+Notifications are off for Spillway, so slips can't remind you. They still wait here.
+Nov
+Now repeats {}
+Occurrence {} is already {}
+Oct
+of {}
+Off
+Off (drafts only)
+Off – alarm reminders still ring, but only as a banner.
+Off – reminders can't be shown.
+Off, or not installed: the basic rule-based parser is used, and the review screen says so.
+Off: always use the basic parser, even when a model is installed.
+Offer to make a slip repeat when you keep adding it.
+Offer to make things you keep adding repeat
+Official Qwen GGUF. Higher quality, ~1.7× the memory of Q4_K_M.
+Older results and stopped dispatches are in Archive.
+On
+on {}
+On-device AI
+On-device AI failed ({}) – tasks were split by the basic parser.
+On-device AI is off – tasks were split by the basic parser.
+On-device AI {} ({}) – tasks were split by the basic parser.
+On-device models
+Once
+Once – nothing said about repeating
+One model is loaded at a time, so this can take a moment.
+One notice at the start of your day with what is on the desk.
+One to go.
+Only during waking hours
+Open
+Open a slip and choose Hand to AI. Every step is tracked here, with anything that needs your say-so.
+Open Dispatch
+Open in Email
+Open in Messages
+Open iPhone Settings
+Open message to {}
+Open question
+Open question – fix it in Edit
+Open slip
+Open the current occurrence
+Open the message
+Open the message to {}, send it, then confirm here. Did you send it?
+Open the receipt to check the result.
+Open the slip
+Open the user's messaging app with the message filled in, for them to send. This is the only way to send a message.
+Open tracking
+Open {}
+Open {} checkout
+OpenAI-compatible endpoint
+Opening hours, prices, options. Your slip's wording is part of the search.
+Opens in the browser
+Opens the slip
+Optimised – usually fine. If reminders arrive late or not at all, set Spillway to Unrestricted.
+Optional
+Optional calendar name
+Optional location
+Optional notes, may include source links
+Optional. Claude and OpenAI search by themselves; other providers need a Brave Search key to search the web.
+Or download a speech model in Settings › On-device models.
+Ordinary tasks
+Other (OpenAI-compatible)
+Outcome
+Outcome verified
+Outcome:
+Overdue · {}
+Owner
+Passed without being done
+Paste the key
+Pause / cancel
+Paused while forwarded
+People
+Phone number or e-mail
+Plain “buy …” items become one list you can tick off.
+Pop-up: drops down over whatever you're doing, with sound and all four buttons, every time.
+Prepare a message draft for the user to review. Does NOT send anything.
+Prepare an order (you complete payment)
+Prepare message drafts for “text/email …” tasks with the on-device AI
+Processing
+Processing the recording
+Provider
+Provider removed
+Provider removed.
+Purchase
+Purchases
+Pushed back {} times. Smaller steps are easier to start – or let it go, or let the AI take it.
+Pushed back {} times. Smaller steps are easier to start – or let it go.
+Pushed back {} times. Split it into smaller steps, drop it, or hand it to the AI?
+Pushed back {}× · {}
+Put it in the calendar
+Quantised by Unsloth (third party) from Qwen's Apache-2.0 weights.
+Question
+Question about {}
+Question from the carrier
+Question – answer in Edit
+Queued
+Queued – starts when the phone has network
+Quiet offers, e.g. to make something you add every week repeat by itself
+Qwen3 0.6B (Q8_0, official)
+Qwen3 1.7B (Q4_K_M)
+Qwen3 1.7B (Q8_0, official)
+Range must be positive and at most 62 days
+Read by
+Read when you are free; adding an event always asks you first.
+Reading free/busy for the dates a job needs is part of the same connection; Android also asks for calendar permission.
+Reads your calendar on this iPhone to see when you are busy. Nothing is sent anywhere.
+Ready
+Ready to record
+Ready to send in your {} app
+Ready – check the transcript
+Receipts
+Recommended
+Record
+Record again
+Recording
+Recording time {}
+Recovery code
+Redeliver
+Redelivered
+Redelivery notice
+Redelivery notices
+Redelivery notices (silent)
+Redelivery notices – alarm
+Redelivery notices – pop-up
+Reduce motion
+Reduce motion (also follows the system's animation setting)
+Reference
+Reference (order number, optional)
+Remind
+Remind me at
+Remind me at…
+Reminder
+Reminder frequency changed
+Reminder frequency updated
+Reminder suggestions · {}
+Reminders
+Reminders due during quiet hours wait until the window opens. Tasks with a specific time still respect this unless you switch it off on the task.
+Reminders for this slip pause while the AI works. {}.
+Reminds
+Remove
+Remove slip
+Remove the search key
+Remove this slip?
+Remove {}
+Remove {}?
+Removed
+Reopened
+Repeat
+Repeat {}
+Repeats
+Replace Brave key
+Replace key
+Research
+Research and plan
+Research and suggest a plan
+Restore
+Restore this backup?
+Restore {}
+Restored 1 slip
+Restored {} slips
+Restore…
+Restoring…
+Result · not verified
+Result – not verified
+Resume ({} done)
+Retry
+Retry (resumes)
+Returned
+Returned this week
+Returned · not verified
+Returned · not verified: {}
+Returned · verified: {}
+Rings like an alarm clock and fills the screen until you answer
+Role
+Route
+Said again – added to this slip
+Sat
+Saturday
+Save
+Save changes
+Save the search key
+Saved
+Say or type what is on your mind
+Saying something that is already on the desk updates that slip.
+Schedule
+See all {} in Schedule
+See the AI job
+Send a message
+Send answer
+Send with…
+Sending
+Sending, booking and buying follow your rules in Settings → AI permissions; anything else waits for your approval. Reminders pause while it works.
+Sep
+Server-side refusal fallback (same key and billing)
+set an alarm
+Set by you
+Set reminder
+Set up a provider
+Settings
+Several people match – ask the user which one.
+SHA-256 (recommended)
+Shared with the AI only when a job asks for it, e.g. to suggest somewhere nearby.
+Shopping
+Shopping at {}
+Short intervals
+Show full transcript
+Show recovery code
+Show transcript
+Showing the last 14 days. Older history stays on each task.
+Shows the full transcript
+Skip ahead
+Skip ahead goes to…
+Skip ahead{}
+Skipped ahead
+Slip not found
+Slip {} of {}
+Slips in the backup are added back; anything with the same id is replaced. Nothing here is deleted.
+Slips only remind you between these times, unless a slip is set to ring anyway.
+Slips with a later deadline or reminder, deferred slips and repeating tasks appear here.
+Slips you mark done are filed here, with when they were done and who did them.
+Smallest option. Faster, less reliable splitting of long dumps.
+sms, email or whatsapp
+Sort the slips
+Sorted by the basic parser (no AI model)
+Sorted by the basic rule parser · {}
+Sorted on this iPhone · {}
+Sorted on this phone · {}
+Sorting into slips
+Sources
+Speech language (e.g. en, hu – blank = detect)
+Speech model {}: {}
+Speech models must be whisper.cpp ggml files; task models must be GGUF chat models (Qwen3-style chat template).
+Speech recognition error ({})
+Speech recognition isn't available on this iPhone right now. You can type instead.
+Speech to text
+Spillway Backups
+Spillway couldn't open its storage, so slips from this session won't be kept. {}
+Spillway couldn't read its storage. {}
+Spillway has no server. Keys are kept in this iPhone's Keychain and are sent only to the provider they belong to. Usage is billed by that provider.
+Spillway never enters payment details. An order is handed to you on the merchant's own site; it only counts as done when you confirm it went through. Rules below skip the approval card for small, repeated orders – they never let the AI pay.
+Spillway {} · slips and audio stay on this iPhone.
+Spillway – everything runs on this phone. No account, no server.
+Spillway's storage isn't available, so jobs can't be tracked right now.
+Split it
+Splits brain dumps into tasks and writes titles. 4-bit community quantisation by Unsloth.
+Spot repeats
+Stamps and slips appear without movement.
+standard setting
+Standing order
+Standing orders
+Start
+Start now
+Start over
+Start with the easiest one.
+Start, local ISO date-time
+Started
+Starting…
+Stop
+Stop this dispatch
+Stop this dispatch?
+Stopped
+Stopped by you
+Storage
+Stronger text and lines.
+Suggest categories and reminder frequency
+Suggested
+suggested by Spillway – check it
+Suggesting reminders
+Suggestions
+Sun
+Sunday
+Sunday review
+Tap to open the desk
+Task
+Task splitting
+That didn't go through. {}
+That isn't a Spillway backup made on an iPhone.
+That slip changed meanwhile – nothing was done.
+That was too short to hear. Try again or type.
+That was very short – nothing to transcribe.
+The AI asks
+The AI could not prove this was done. Check it, then mark the slip done yourself.
+The AI provider couldn't be reached: {}
+The AI writes the message and opens it in your own app. You press send.
+The app is closing.
+The basic parser splits your words literally. Check each slip.
+The calendar did not confirm the event: {}
+The download server answered {}. Try again later.
+The downloaded file doesn't match its checksum, so it was thrown away. Try again.
+The Keychain refused to store the key.
+The model's id, as the provider writes it
+The recovery code doesn't open this backup.
+The result of this action is unknown – it will not be repeated automatically.
+The rule parser is literal. Check each slip carefully.
+The slip is back on your desk
+The speech model couldn't transcribe that. {}
+Theme
+These rules decide what an AI job may do on its own. Anything outside them stops and shows you an approval card with the exact details. Nothing the AI says can change these settings.
+This iPhone can't recognise that language without sending audio away, so Spillway won't. You can type instead, or add the language in Settings → General → Keyboard → Dictation.
+This iPhone doesn't have enough memory to run {}.
+This job is no longer stored.
+This list is finished
+This occurrence passed – the next one took over
+This slip no longer exists.
+This week: {} done, {} added
+Thu
+Thursday
+Time
+to pay
+to return
+to {}
+Today
+today {}
+tomorrow morning
+tomorrow {}
+Tracking
+Transcribing on this iPhone. Nothing is sent anywhere.
+Transcribing on this phone
+Transcript
+Transcripts
+Tue
+Tuesday
+Type instead
+Typical budget for outings
+Undo
+Undo.
+Undo. {}
+Undo: {}
+Undone
+unknown error
+Unknown – check the source
+Unrestricted.
+Until
+Untitled – press Edit
+Untitled – tap Edit
+Upcoming
+Urgent tasks
+Usage
+Usage so far: {} in + {} out tokens (billed by the provider)
+Use Android's on-device speech recogniser when Whisper isn't installed
+Use the forward key on any slip to hand it to an AI. Its progress is tracked here, step by step, and nothing is marked done without evidence.
+Use the on-device language model to split tasks
+Use the sorting model
+Use this
+Use this one
+Used when several reminders arrive close together, so your phone isn't buzzing constantly
+Usual
+Usual budget
+Verified
+Verified.
+Verifying checksum…
+Waiting for you
+Waiting for you to confirm what happened
+Waiting for your answer
+Waiting for your authorisation
+Waking hours
+Web research
+Web search
+Web search for providers without their own
+Wed
+Wednesday
+Weekly review on Sunday evening
+What budget or amount?
+What is still waiting at the end of the day moves to tomorrow morning.
+What leaves this iPhone
+What leaves this phone
+What needs doing
+What should it do?
+What the AI may do
+What you dictate is kept here word for word, next to the slips it became.
+What you said
+What's on your mind
+When forwarded work comes back, its receipt is kept here with the evidence for what was done.
+When something is on your mind, press the yellow key and say or type it. Slips appear here when they're due today.
+When something is on your mind, press the yellow key and talk. Slips appear here when they're due today.
+Whenever suits you
+Which exact shop do you mean by {}?
+Which shop or website should this be bought from?
+Whisper base (multilingual)
+Whisper small (multilingual)
+Whisper tiny (multilingual)
+Whisper · on this phone
+Who is it for?
+Who it is for
+Why you're asked: {}
+With the AI
+Without one, dictation uses the iPhone's own on-device recogniser where it supports your language.
+Without one, the basic parser splits what you say on commas and “and”.
+Work it out and report back
+Working
+Working. You can leave this screen.
+Write (and, with your OK, send) a message
+Write this down somewhere safe. Backups can only be opened with it – on a new phone, or after reinstalling. Nobody, including us, can recover it.
+Write this down. A backup can only be opened with it.
+Write what's on your mind
+Writing down what you said
+xAI (Grok)
+Yearly
+Yes, it did
+Yes, it happened
+You
+You already have “{}”. Filing adds this to it instead of making a second slip.
+You cancelled the AI job
+You didn't give a SHA-256 for this file, so Spillway can't verify it. It will be marked “unverified”. Download anyway?
+You finished “{}” in the last day. Filing this makes a new slip.
+You said
+you said this
+you set this
+You're on it
+You've added it {} times, about {}.
+You've added “{}” {} times, about {}.
+Your answer
+Your answer (optional)
+Your own key
+Your phone has no offline speech pack for this language. Tap Type instead, or install Whisper in Settings › Models.
+{} ago
+{} at {}
+{} coming up
+{} couldn't be loaded. Delete it in Models and download it again.
+{} d ago
+{} days
+{} FILED · {} RECEIPTS · {} TRANSCRIPTS
+{} filed · {} transcripts
+{} forwarded dispatches are waiting for your answer or authorisation.
+{} h ago
+{} hours
+{} IN TRANSIT · {} NEED YOU · {} BLOCKED
+{} in transit · {} need{} you
+{} items
+{} keep getting pushed back – drop or hand off: {}
+{} MB
+{} min
+{} min ago
+{} months
+{} must be a local date-time like 2025-12-13T19:00
+{} of {} done today
+{} of {} ticked
+{} on disk
+{} open · {} in hand
+{} overdue
+{} slips
+{} slip{} on your desk
+{} still open. Nothing stuck.
+{} times
+{} to go.
+{} today
+{} tokens
+{} upcoming · {} deferred · {} standing
+{} UPCOMING · {} DEFERRED · {} STANDING
+{} weeks on {}
+{} · about {} on disk · ~{} MB RAM while loaded (estimate)
+{} · model {}
+{} · {} coming up
+{} · {} COMING UP
+{} · {} open · {} in hand
+{} · {} OPEN · {} IN HAND
+{} · {}{} notice
+{} – email {}
+{} – phone {}
+{} – {}
+{}, {} waiting
+{}: up to {} per order, {} order(s) per {} day(s)
+· default
+· I'll check back with {} on {}
+· in Schedule
+· recommended
+· unverified
+· verified
+· waking hours
+· {} COMING UP
+· {} on the Desk, {} in Schedule
+· {} OPEN · {} IN HAND
+– continues in the background and resumes if interrupted.
+“Ask Peter for …”: check back 3 days after you mark it done
+“{}” now repeats {}
+…per this many days

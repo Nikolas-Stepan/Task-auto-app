@@ -1,5 +1,6 @@
 package app.spillway.design.components
 
+import app.spillway.design.tr
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -97,13 +98,13 @@ fun Perforation(modifier: Modifier = Modifier, notch: Color = Relay.colors.paper
 /** Uppercase monospaced label: field names, section names, reference numbers. */
 @Composable
 fun MonoLabel(text: String, modifier: Modifier = Modifier, color: Color = Relay.colors.inkMuted, maxLines: Int = 1) {
-    Text(text.uppercase(), modifier, style = Relay.type.monoLabel, color = color, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+    Text(tr(text.uppercase()), modifier, style = Relay.type.monoLabel, color = color, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
 }
 
 /** Monospaced metadata line (timestamps, engine names, token counts). */
 @Composable
 fun MonoText(text: String, modifier: Modifier = Modifier, color: Color = Relay.colors.inkMuted, maxLines: Int = Int.MAX_VALUE) {
-    Text(text, modifier, style = Relay.type.mono, color = color, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+    Text(tr(text), modifier, style = Relay.type.mono, color = color, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
 }
 
 /**
@@ -180,7 +181,7 @@ fun Notice(text: String, modifier: Modifier = Modifier, tone: Tone = Tone.NEUTRA
             if (title != null) Row(verticalAlignment = Alignment.CenterVertically) {
                 ToneGlyph(tone, size = 9.dp); Spacer(Modifier.width(Grid.x2)); MonoLabel(title, color = tone.ink())
             }
-            Text(text, style = Relay.type.bodySmall, color = Relay.colors.ink)
+            Text(tr(text), style = Relay.type.bodySmall, color = Relay.colors.ink)
             if (action != null) action()
         }
     }
@@ -209,8 +210,8 @@ fun EmptyState(title: String, body: String, modifier: Modifier = Modifier, icon:
         verticalArrangement = Arrangement.spacedBy(Grid.x2),
     ) {
         Icon(icon, null, Modifier.size(28.dp), tint = Relay.colors.inkMuted)
-        Text(title, style = Relay.type.title, color = Relay.colors.ink)
-        Text(body, style = Relay.type.bodySmall, color = Relay.colors.inkMuted)
+        Text(tr(title), style = Relay.type.title, color = Relay.colors.ink)
+        Text(tr(body), style = Relay.type.bodySmall, color = Relay.colors.inkMuted)
         if (action != null) Box(Modifier.padding(top = Grid.x2)) { action() }
     }
 }

@@ -1,5 +1,6 @@
 package app.spillway.ui
 
+import app.spillway.design.tr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -67,17 +68,17 @@ fun PoliciesScreen(nav: NavController) {
             if (p.messaging.mode == MessagingMode.ALLOW_LISTED) {
                 p.messaging.allowedRecipients.forEach { r ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(r, Modifier.weight(1f))
-                        TextButton(onClick = { set { it.copy(messaging = it.messaging.copy(allowedRecipients = it.messaging.allowedRecipients - r)) } }) { Text("Remove") }
+                        Text(tr(r), Modifier.weight(1f))
+                        TextButton(onClick = { set { it.copy(messaging = it.messaging.copy(allowedRecipients = it.messaging.allowedRecipients - r)) } }) { Text(tr("Remove")) }
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(newRecipient, { newRecipient = it }, Modifier.weight(1f), label = { Text("Phone number or e-mail") }, singleLine = true)
+                    OutlinedTextField(newRecipient, { newRecipient = it }, Modifier.weight(1f), label = { Text(tr("Phone number or e-mail")) }, singleLine = true)
                     TextButton(enabled = newRecipient.isNotBlank(), onClick = {
                         val norm = PolicyEngine.normaliseAddress(newRecipient)
                         set { it.copy(messaging = it.messaging.copy(allowedRecipients = (it.messaging.allowedRecipients + norm).distinct())) }
                         newRecipient = ""
-                    }) { Text("Add") }
+                    }) { Text(tr("Add")) }
                 }
             }
             Note(if (s.smsSendingEnabled) "Direct SMS is on (Settings). Other channels open in your app for you to send."
@@ -89,11 +90,11 @@ fun PoliciesScreen(nav: NavController) {
             if (p.purchases.enabled) {
                 p.purchases.rules.forEachIndexed { i, r ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("${r.merchant}: up to ${Money(r.maxTotalMinor, r.currency)} per order, ${r.maxOrders} order(s) per ${r.periodDays} day(s)", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                        TextButton(onClick = { set { it.copy(purchases = it.purchases.copy(rules = it.purchases.rules.filterIndexed { j, _ -> j != i })) } }) { Text("Remove") }
+                        Text(tr("${r.merchant}: up to ${Money(r.maxTotalMinor, r.currency)} per order, ${r.maxOrders} order(s) per ${r.periodDays} day(s)"), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                        TextButton(onClick = { set { it.copy(purchases = it.purchases.copy(rules = it.purchases.rules.filterIndexed { j, _ -> j != i })) } }) { Text(tr("Remove")) }
                     }
                 }
-                OutlinedButton(onClick = { addingRule = true }) { Text("Add a merchant rule") }
+                OutlinedButton(onClick = { addingRule = true }) { Text(tr("Add a merchant rule")) }
             }
             Note("Gift cards and other orders finish as “ordered – delivery not yet confirmed”. Spillway cannot see delivery or redemption, so it never reports them. Gift-card codes are removed from anything sent to the AI and from logs.", Modifier.padding(bottom = 24.dp))
         }
@@ -114,17 +115,17 @@ private fun RuleDialog(onDismiss: () -> Unit, onAdd: (PurchaseRule) -> Unit) {
     val maxMinor = max.replace(',', '.').toBigDecimalOrNull()?.movePointRight(2)?.toLong()?.takeIf { it > 0 }
     val ok = merchant.isNotBlank() && maxMinor != null && currency.trim().length == 3 && (orders.toIntOrNull() ?: 0) > 0 && (days.toIntOrNull() ?: 0) > 0
     AlertDialog(
-        onDismissRequest = onDismiss, title = { Text("Merchant rule") },
+        onDismissRequest = onDismiss, title = { Text(tr("Merchant rule")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(merchant, { merchant = it }, Modifier.fillMaxWidth(), label = { Text("Merchant (as named in orders)") }, singleLine = true)
-                OutlinedTextField(max, { max = it }, Modifier.fillMaxWidth(), label = { Text("Max per order, incl. fees") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
-                OutlinedTextField(currency, { currency = it.uppercase().take(3) }, Modifier.fillMaxWidth(), label = { Text("Currency (ISO code)") }, singleLine = true)
-                OutlinedTextField(orders, { orders = it.filter(Char::isDigit) }, Modifier.fillMaxWidth(), label = { Text("Max orders") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                OutlinedTextField(days, { days = it.filter(Char::isDigit) }, Modifier.fillMaxWidth(), label = { Text("…per this many days") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                OutlinedTextField(merchant, { merchant = it }, Modifier.fillMaxWidth(), label = { Text(tr("Merchant (as named in orders)")) }, singleLine = true)
+                OutlinedTextField(max, { max = it }, Modifier.fillMaxWidth(), label = { Text(tr("Max per order, incl. fees")) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                OutlinedTextField(currency, { currency = it.uppercase().take(3) }, Modifier.fillMaxWidth(), label = { Text(tr("Currency (ISO code)")) }, singleLine = true)
+                OutlinedTextField(orders, { orders = it.filter(Char::isDigit) }, Modifier.fillMaxWidth(), label = { Text(tr("Max orders")) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                OutlinedTextField(days, { days = it.filter(Char::isDigit) }, Modifier.fillMaxWidth(), label = { Text(tr("…per this many days")) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
             }
         },
-        confirmButton = { TextButton(enabled = ok, onClick = { onAdd(PurchaseRule(merchant.trim(), maxMinor!!, currency.trim(), orders.toInt(), days.toInt())) }) { Text("Add") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton(enabled = ok, onClick = { onAdd(PurchaseRule(merchant.trim(), maxMinor!!, currency.trim(), orders.toInt(), days.toInt())) }) { Text(tr("Add")) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } },
     )
 }

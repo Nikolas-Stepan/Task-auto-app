@@ -1,5 +1,6 @@
 package app.spillway.ui
 
+import app.spillway.design.tr
 import android.text.format.Formatter
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -53,7 +54,7 @@ fun ModelsScreen(nav: NavController) {
     var confirmUnverified by remember { mutableStateOf<ModelSpec?>(null) }
     fun size(b: Long) = Formatter.formatShortFileSize(context, b)
 
-    Scaffold(topBar = { BackBar("Models", nav) { TextButton(onClick = { adding = true }) { Text("Add") } } }) { pad ->
+    Scaffold(topBar = { BackBar("Models", nav) { TextButton(onClick = { adding = true }) { Text(tr("Add")) } } }) { pad ->
         LazyColumn(Modifier.padding(pad), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
                 Note("Free space: ${size(graph.models.freeBytes())} · RAM: ${graph.models.totalRamMb()} MB. Models load one at a time, only while they're needed, and are released straight after.")
@@ -64,8 +65,8 @@ fun ModelsScreen(nav: NavController) {
                     val c = remember { LinearDecisionClassifier.bundled() }
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(c.info.displayName, style = MaterialTheme.typography.titleMedium)
-                            Text("Built in · ready", color = MaterialTheme.colorScheme.primary)
+                            Text(tr(c.info.displayName), style = MaterialTheme.typography.titleMedium)
+                            Text(tr("Built in · ready"), color = MaterialTheme.colorScheme.primary)
                             Note(c.disclosure)
                             Note("Laya was the requested decision model. It is not shipped: see docs/MODELS.md for the exact blocker. This classifier is a small linear model, not an LLM.")
                         }
@@ -86,16 +87,16 @@ fun ModelsScreen(nav: NavController) {
         runCatching { graph.models.addCustom(role, url, sha) }.onSuccess { specs = graph.models.specs(); adding = false }
     }
     confirmDelete?.let { spec ->
-        AlertDialog(onDismissRequest = { confirmDelete = null }, title = { Text("Delete ${spec.displayName}?") },
-            text = { Text("Frees about ${size(spec.approxBytes)}. You can download it again later.") },
-            confirmButton = { TextButton(onClick = { graph.models.delete(spec); confirmDelete = null }) { Text("Delete") } },
-            dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text("Keep") } })
+        AlertDialog(onDismissRequest = { confirmDelete = null }, title = { Text(tr("Delete ${spec.displayName}?")) },
+            text = { Text(tr("Frees about ${size(spec.approxBytes)}. You can download it again later.")) },
+            confirmButton = { TextButton(onClick = { graph.models.delete(spec); confirmDelete = null }) { Text(tr("Delete")) } },
+            dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text(tr("Keep")) } })
     }
     confirmUnverified?.let { spec ->
-        AlertDialog(onDismissRequest = { confirmUnverified = null }, title = { Text("No checksum") },
-            text = { Text("You didn't give a SHA-256 for this file, so Spillway can't verify it. It will be marked “unverified”. Download anyway?") },
-            confirmButton = { TextButton(onClick = { graph.models.download(spec, allowUnverified = true); confirmUnverified = null }) { Text("Download") } },
-            dismissButton = { TextButton(onClick = { confirmUnverified = null }) { Text("Cancel") } })
+        AlertDialog(onDismissRequest = { confirmUnverified = null }, title = { Text(tr("No checksum")) },
+            text = { Text(tr("You didn't give a SHA-256 for this file, so Spillway can't verify it. It will be marked “unverified”. Download anyway?")) },
+            confirmButton = { TextButton(onClick = { graph.models.download(spec, allowUnverified = true); confirmUnverified = null }) { Text(tr("Download")) } },
+            dismissButton = { TextButton(onClick = { confirmUnverified = null }) { Text(tr("Cancel")) } })
     }
 }
 
@@ -106,7 +107,7 @@ private fun ModelCard(
 ) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(spec.displayName + if (spec.recommended) " · recommended" else "", style = MaterialTheme.typography.titleMedium)
+            Text(tr(spec.displayName + if (spec.recommended) " · recommended" else ""), style = MaterialTheme.typography.titleMedium)
             Note(spec.description)
             Note("${spec.runtime} · about ${size(spec.approxBytes)} on disk · ~${spec.estimatedRamMb} MB RAM while loaded (estimate)")
             Note("Licence: ${spec.license.name}" + (spec.license.notes?.let { " – $it" } ?: ""))
@@ -120,15 +121,15 @@ private fun ModelCard(
                 null -> Note("Checking…")
                 is ModelState.Unsupported -> Note("Not supported on this phone: ${state.reason}", attention = true)
                 is ModelState.NotInstalled -> {
-                    Text("Not installed", style = MaterialTheme.typography.labelLarge)
-                    Button(onClick = onDownload) { Text(if (state.partialBytes > 0) "Resume (${size(state.partialBytes)} done)" else "Download") }
+                    Text(tr("Not installed"), style = MaterialTheme.typography.labelLarge)
+                    Button(onClick = onDownload) { Text(tr(if (state.partialBytes > 0) "Resume (${size(state.partialBytes)} done)" else "Download")) }
                 }
                 is ModelState.Downloading -> {
                     val total = state.total
                     if (total != null) LinearProgressIndicator(progress = { (state.done.toFloat() / total).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
                     else LinearProgressIndicator(Modifier.fillMaxWidth())
                     Note("Downloading ${size(state.done)}" + (total?.let { " of ${size(it)}" } ?: "") + " – continues in the background and resumes if interrupted.")
-                    OutlinedButton(onClick = onCancel) { Text("Pause / cancel") }
+                    OutlinedButton(onClick = onCancel) { Text(tr("Pause / cancel")) }
                 }
                 ModelState.Verifying -> { LinearProgressIndicator(Modifier.fillMaxWidth()); Note("Verifying checksum…") }
                 is ModelState.Installed -> {
@@ -139,15 +140,15 @@ private fun ModelCard(
                     Note("${size(state.info.sizeBytes)} on disk")
                     state.loadError?.let { Note("Failed to load last time: $it", color = MaterialTheme.colorScheme.error) }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (!state.active && spec.role != ModelRole.DECISION) Button(onClick = onActivate) { Text("Use this") }
-                        OutlinedButton(onClick = onDelete) { Text("Delete") }
+                        if (!state.active && spec.role != ModelRole.DECISION) Button(onClick = onActivate) { Text(tr("Use this")) }
+                        OutlinedButton(onClick = onDelete) { Text(tr("Delete")) }
                     }
                 }
                 is ModelState.Failed -> {
                     Note("Download failed: ${state.message}", color = MaterialTheme.colorScheme.error)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = onDownload) { Text(if (state.partialBytes > 0) "Retry (resumes)" else "Retry") }
-                        if (state.partialBytes > 0) OutlinedButton(onClick = onDelete) { Text("Discard partial file") }
+                        Button(onClick = onDownload) { Text(tr(if (state.partialBytes > 0) "Retry (resumes)" else "Retry")) }
+                        if (state.partialBytes > 0) OutlinedButton(onClick = onDelete) { Text(tr("Discard partial file")) }
                     }
                 }
             }
@@ -163,16 +164,16 @@ private fun AddModelDialog(onDismiss: () -> Unit, onAdd: (ModelRole, String, Str
     val shaOk = sha.isBlank() || Regex("^[0-9a-fA-F]{64}$").matches(sha.trim())
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add a model by URL") },
+        title = { Text(tr("Add a model by URL")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Choice("Role", role, listOf(ModelRole.SPEECH_TO_TEXT, ModelRole.TASK_LLM), ::roleTitle) { role = it }
-                OutlinedTextField(url, { url = it }, Modifier.fillMaxWidth(), label = { Text("https:// URL of a .gguf or ggml .bin") }, singleLine = true)
-                OutlinedTextField(sha, { sha = it }, Modifier.fillMaxWidth(), label = { Text("SHA-256 (recommended)") }, singleLine = true, isError = !shaOk)
+                OutlinedTextField(url, { url = it }, Modifier.fillMaxWidth(), label = { Text(tr("https:// URL of a .gguf or ggml .bin")) }, singleLine = true)
+                OutlinedTextField(sha, { sha = it }, Modifier.fillMaxWidth(), label = { Text(tr("SHA-256 (recommended)")) }, singleLine = true, isError = !shaOk)
                 Note("Speech models must be whisper.cpp ggml files; task models must be GGUF chat models (Qwen3-style chat template).")
             }
         },
-        confirmButton = { TextButton(onClick = { onAdd(role, url.trim(), sha.trim().ifBlank { null }) }, enabled = url.trim().startsWith("https://") && shaOk) { Text("Add") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton(onClick = { onAdd(role, url.trim(), sha.trim().ifBlank { null }) }, enabled = url.trim().startsWith("https://") && shaOk) { Text(tr("Add")) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } },
     )
 }

@@ -62,9 +62,9 @@ struct ToastBar: View {
             // With an Undo, the whole bar is the button: a near miss used to open the slip behind it.
             Button { toast.undo?(); if toast.undo != nil { model.toast = nil } } label: {
                 HStack(spacing: Grid.x3) {
-                    Text(toast.message).relay(.bodySmall, c.paper).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                    Text(tr(toast.message)).relay(.bodySmall, c.paper).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
                     if toast.undo != nil {
-                        Text("Undo").relay(.label, c.ink).padding(.horizontal, Grid.x4)
+                        Text(tr("Undo")).relay(.label, c.ink).padding(.horizontal, Grid.x4)
                             .frame(minWidth: 88, minHeight: Grid.touch).background(c.paper, in: Capsule())
                     }
                 }
@@ -94,11 +94,11 @@ private struct NavBar: View {
                 ZStack(alignment: .topTrailing) {
                     Image(systemName: icon).symbolVariant(on ? .fill : .none).font(.system(size: 20, weight: on ? .semibold : .regular))
                     if badge > 0 {
-                        Text("\(badge)").font(.system(size: 11, weight: .bold)).foregroundStyle(c.onSignal)
+                        Text(tr("\(badge)")).font(.system(size: 11, weight: .bold)).foregroundStyle(c.onSignal)
                             .padding(.horizontal, 4).background(c.signal, in: Capsule()).offset(x: 12, y: -6)
                     }
                 }
-                Text(name).font(.system(size: 10, weight: on ? .bold : .medium)).lineLimit(1).minimumScaleFactor(0.7)
+                Text(tr(name)).font(.system(size: 10, weight: on ? .bold : .medium)).lineLimit(1).minimumScaleFactor(0.7)
             }
             .foregroundStyle(on ? c.ink : c.inkMuted)
             .frame(maxWidth: .infinity, minHeight: 52)
@@ -125,7 +125,7 @@ private struct NavBar: View {
                     .shadow(color: c.signal.opacity(c.highContrast ? 0 : 0.6), radius: 12, x: 0, y: 6)
             }
             .buttonStyle(PressStyle()).offset(y: -16).padding(.horizontal, Grid.x1)
-            .accessibilityLabel("Capture").accessibilityHint("Say or type what is on your mind")
+            .accessibilityLabel(tr("Capture")).accessibilityHint(tr("Say or type what is on your mind"))
             item(.dispatch, "Dispatch", "paperplane")
             item(.archive, "Archive", "archivebox")
         }
@@ -152,12 +152,12 @@ private struct DayProgress: View {
             ZStack {
                 Circle().stroke(c.paper.opacity(0.18), lineWidth: 8)
                 Circle().trim(from: 0, to: fraction).stroke(c.signal, style: StrokeStyle(lineWidth: 8, lineCap: .round)).rotationEffect(.degrees(-90))
-                Text("\(Int((fraction * 100).rounded()))%").font(.system(size: 15, weight: .bold, design: .rounded)).foregroundStyle(c.paper)
+                Text(tr("\(Int((fraction * 100).rounded()))%")).font(.system(size: 15, weight: .bold, design: .rounded)).foregroundStyle(c.paper)
             }
             .frame(width: 64, height: 64).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(left == 0 ? "All clear for today" : "\(done) of \(total) done today").relay(.title, c.paper)
-                Text(left == 0 ? "Everything for today is done." : done == 0 ? "Start with the easiest one." : left == 1 ? "One to go." : "\(left) to go.")
+                Text(tr(left == 0 ? "All clear for today" : "\(done) of \(total) done today")).relay(.title, c.paper)
+                Text(tr(left == 0 ? "Everything for today is done." : done == 0 ? "Start with the easiest one." : left == 1 ? "One to go." : "\(left) to go."))
                     .relay(.bodySmall, c.paper.opacity(0.75))
             }
             Spacer(minLength: 0)
@@ -380,11 +380,11 @@ struct ArchiveScreen: View {
                     DispatchSlip("Incoming dispatch", ref: refNumber("C", cap.id), tapLabel: open ? "Collapses the transcript" : "Shows the full transcript",
                                  onTap: { expanded.formSymmetricDifference([cap.id]) }) {
                         MonoText(stamp(cap.createdAt) + " · " + (cap.sttEngine ?? "typed"))
-                        Text(cap.editedTranscript ?? cap.transcript).relay(.body, c.ink).lineLimit(open ? nil : 3).multilineTextAlignment(.leading)
+                        Text(verbatim: cap.editedTranscript ?? cap.transcript).relay(.body, c.ink).lineLimit(open ? nil : 3).multilineTextAlignment(.leading)
                         if open {
                             if let edited = cap.editedTranscript, edited != cap.transcript {
                                 MonoLabel("As heard")
-                                Text(cap.transcript).relay(.bodySmall, c.inkMuted).multilineTextAlignment(.leading)
+                                Text(verbatim: cap.transcript).relay(.bodySmall, c.inkMuted).multilineTextAlignment(.leading)
                             }
                             FieldRow("Read by", cap.extractor)
                             if let n = try? model.tasks.taskCountFor(captureId: cap.id) { FieldRow("Became", n == 1 ? "1 slip" : "\(n) slips") }

@@ -1,5 +1,6 @@
 package app.spillway.design.components
 
+import app.spillway.design.tr
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -150,7 +151,7 @@ fun DestinationHeader(title: String, meta: String?, modifier: Modifier = Modifie
         verticalAlignment = Alignment.Top,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, Modifier.semantics { heading() }, style = Relay.type.display, color = Relay.colors.ink)
+            Text(tr(title), Modifier.semantics { heading() }, style = Relay.type.display, color = Relay.colors.ink)
             if (meta != null) MonoText(meta, Modifier.padding(top = Grid.x1))
         }
         if (trailing != null) Row(verticalAlignment = Alignment.CenterVertically, content = trailing)
@@ -165,7 +166,7 @@ fun RelayTopBar(title: String, onBack: (() -> Unit)?, modifier: Modifier = Modif
         Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = Grid.x1), verticalAlignment = Alignment.CenterVertically) {
             if (onBack != null) RelayIconButton(RelayIcons.Back, "Back", onBack) else Spacer(Modifier.width(Grid.x3))
             Column(Modifier.weight(1f).padding(horizontal = Grid.x1)) {
-                Text(title, Modifier.semantics { heading() }, style = Relay.type.headline, color = c.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(tr(title), Modifier.semantics { heading() }, style = Relay.type.headline, color = c.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (ref != null) MonoLabel(ref)
             }
             if (actions != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End, content = actions)

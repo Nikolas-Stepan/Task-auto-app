@@ -53,13 +53,13 @@ struct TaskDetailScreen: View {
             }
         }
         .confirmationDialog("Remove this slip?", isPresented: $confirmRemove, titleVisibility: .visible) {
-            Button("Remove", role: .destructive) { if let item { model.remove(item); dismiss() } }
-            Button("Keep", role: .cancel) {}
-        } message: { Text("Notices stop and it leaves your lists. Its record is kept.") }
+            Button(tr("Remove"), role: .destructive) { if let item { model.remove(item); dismiss() } }
+            Button(tr("Keep"), role: .cancel) {}
+        } message: { Text(tr("Notices stop and it leaves your lists. Its record is kept.")) }
         .sheet(isPresented: $picking) {
             VStack(alignment: .leading, spacing: Grid.x4) {
-                Text("Remind me at…").relay(.title, c.ink).accessibilityAddTraits(.isHeader)
-                DatePicker("Remind me at", selection: $remindAt, in: Date()...).datePickerStyle(.graphical).labelsHidden()
+                Text(tr("Remind me at…")).relay(.title, c.ink).accessibilityAddTraits(.isHeader)
+                DatePicker(tr("Remind me at"), selection: $remindAt, in: Date()...).datePickerStyle(.graphical).labelsHidden()
                 SlipActions {
                     RelayButton("Set reminder", icon: "bell") { picking = false; if let item { model.remindAt(item, Instant(date: remindAt)) } }
                     RelayButton("Cancel", kind: .quiet) { picking = false }
@@ -95,7 +95,7 @@ struct TaskDetailScreen: View {
                 }
             } else {
                 SlipTitle(t.title, lines: 8)
-                if let notes = t.notes, !notes.isBlank { Text(notes).relay(.bodySmall, c.inkMuted) }
+                if let notes = t.notes, !notes.isBlank { Text(verbatim: notes).relay(.bodySmall, c.inkMuted) }
                 TaskSlipFields(item: item, now: model.now, zone: model.zone)
                 if let stamp = model.stamps[o.id] { ConfirmationStamp(stamp.text, tone: stamp.tone).frame(maxWidth: .infinity, alignment: .trailing) }
             }
@@ -113,7 +113,7 @@ struct TaskDetailScreen: View {
                 } label: {
                     HStack(spacing: Grid.x3) {
                         Image(systemName: check.done ? "checkmark.square.fill" : "square").font(.system(size: 22)).foregroundStyle(check.done ? c.completion : c.ink)
-                        Text(check.text).relay(.body, check.done ? c.inkMuted : c.ink).strikethrough(check.done).multilineTextAlignment(.leading)
+                        Text(verbatim: check.text).relay(.body, check.done ? c.inkMuted : c.ink).strikethrough(check.done).multilineTextAlignment(.leading)
                     }
                     .frame(maxWidth: .infinity, minHeight: Grid.touch, alignment: .leading).contentShape(Rectangle())
                 }
@@ -148,7 +148,7 @@ struct TaskDetailScreen: View {
 
         if let id = t.captureId, let cap = try? model.tasks.capture(id) {
             SectionHeader("What you said")
-            Text(cap.editedTranscript ?? cap.transcript).relay(.bodySmall, c.inkMuted).textSelection(.enabled)
+            Text(verbatim: cap.editedTranscript ?? cap.transcript).relay(.bodySmall, c.inkMuted).textSelection(.enabled)
         }
 
         SectionHeader("Delivery record")
@@ -158,7 +158,7 @@ struct TaskDetailScreen: View {
         ForEach(events) { e in
             VStack(alignment: .leading, spacing: 2) {
                 MonoText(Format.whenShort(e.at, model.now, model.zone).capitalizedFirst)
-                Text(eventLabel(e) + (e.detail.map { " – \($0)" } ?? "")).relay(.bodySmall, c.ink)
+                Text(tr(eventLabel(e) + (e.detail.map { " – \($0)" } ?? ""))).relay(.bodySmall, c.ink)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
@@ -195,11 +195,11 @@ struct SettingsScreen: View {
                 SectionHeader("Appearance")
                 // Side by side the picker was squeezed to one letter per line at the largest text sizes.
                 (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())) {
-                    Text("Theme").relay(.body, c.ink).frame(maxWidth: .infinity, alignment: .leading)
-                    Picker("Theme", selection: Binding(get: { model.settings.theme }, set: { v in model.update { $0.theme = v } })) {
-                        Text("Match the device").tag(ThemeMode.SYSTEM)
-                        Text("Light").tag(ThemeMode.LIGHT)
-                        Text("Dark").tag(ThemeMode.DARK)
+                    Text(tr("Theme")).relay(.body, c.ink).frame(maxWidth: .infinity, alignment: .leading)
+                    Picker(tr("Theme"), selection: Binding(get: { model.settings.theme }, set: { v in model.update { $0.theme = v } })) {
+                        Text(tr("Match the device")).tag(ThemeMode.SYSTEM)
+                        Text(tr("Light")).tag(ThemeMode.LIGHT)
+                        Text(tr("Dark")).tag(ThemeMode.DARK)
                     }
                 }
                 .frame(minHeight: Grid.touch)
@@ -210,11 +210,11 @@ struct SettingsScreen: View {
 
                 SectionHeader("Reminders")
                 DatePicker(selection: time(\.reminders.wakingHours.start), displayedComponents: .hourAndMinute) {
-                    Text("Day starts").relay(.body, c.ink)
+                    Text(tr("Day starts")).relay(.body, c.ink)
                 }
                 .frame(minHeight: Grid.touch)
                 DatePicker(selection: time(\.reminders.wakingHours.end), displayedComponents: .hourAndMinute) {
-                    Text("Day ends").relay(.body, c.ink)
+                    Text(tr("Day ends")).relay(.body, c.ink)
                 }
                 .frame(minHeight: Grid.touch)
                 MonoText("Slips only remind you between these times, unless a slip is set to ring anyway.")
@@ -253,7 +253,7 @@ struct SettingsScreen: View {
                 }
                 if showCode {
                     Notice("Write this down. A backup can only be opened with it.", tone: .signal, title: "Recovery code")
-                    Text(Backups.recoveryCode()).relay(.mono, c.ink).textSelection(.enabled)
+                    Text(tr(Backups.recoveryCode())).relay(.mono, c.ink).textSelection(.enabled)
                 }
                 if let newest = Backups.files().first {
                     RelayButton("Restore \(newest.lastPathComponent)", kind: .secondary, icon: "arrow.up.doc") {

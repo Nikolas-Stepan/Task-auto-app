@@ -141,7 +141,7 @@ struct JobScreen: View {
         ForEach(Array(job.steps.enumerated()), id: \.offset) { _, step in
             HStack(alignment: .firstTextBaseline, spacing: Grid.x2) {
                 MonoLabel(Format.time(Instant(epochMilli: step.atEpochMs).atZone(model.zone).time))
-                Text(step.text).relay(.bodySmall, step.kind == .ERROR || step.kind == .BLOCKER ? c.exception : c.ink)
+                Text(tr(step.text)).relay(.bodySmall, step.kind == .ERROR || step.kind == .BLOCKER ? c.exception : c.ink)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
@@ -154,10 +154,10 @@ struct JobScreen: View {
 
     @ViewBuilder private func link(_ text: String) -> some View {
         if let url = URL(string: text), url.scheme?.hasPrefix("http") == true {
-            Button { openURL(url) } label: { Text(text).relay(.bodySmall, c.ink).underline().multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading) }
-                .buttonStyle(.plain).frame(minHeight: Grid.touch).accessibilityHint("Opens in the browser")
+            Button { openURL(url) } label: { Text(tr(text)).relay(.bodySmall, c.ink).underline().multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading) }
+                .buttonStyle(.plain).frame(minHeight: Grid.touch).accessibilityHint(tr("Opens in the browser"))
         } else {
-            Text(text).relay(.bodySmall, c.inkMuted)
+            Text(tr(text)).relay(.bodySmall, c.inkMuted)
         }
     }
 
@@ -199,12 +199,12 @@ struct JobScreen: View {
 
     @ViewBuilder private func outcome(_ result: JobResult) -> some View {
         SectionHeader(result.verified ? "Delivered and verified" : "Result – not verified")
-        Text(result.summary).relay(.body, c.ink).textSelection(.enabled)
+        Text(verbatim: result.summary).relay(.body, c.ink).textSelection(.enabled)
         if !result.verified { Notice("The AI could not prove this was done. Check it, then mark the slip done yourself.", tone: .signal) }
         ForEach(result.evidence, id: \.self) { EvidenceLine($0) }
         ForEach(result.artifacts, id: \.self) { a in
             SectionHeader(a.title)
-            Text(a.content).relay(.bodySmall, c.ink).textSelection(.enabled)
+            Text(verbatim: a.content).relay(.bodySmall, c.ink).textSelection(.enabled)
             ForEach(a.links, id: \.self) { link($0) }
         }
     }
@@ -233,9 +233,9 @@ struct DelegateScreen: View {
                     } else if let chosen {
                         if providers.count > 1 {
                             HStack {
-                                Text("Provider").relay(.body, c.ink).frame(maxWidth: .infinity, alignment: .leading)
-                                Picker("Provider", selection: Binding(get: { chosen.id }, set: { providerId = $0 })) {
-                                    ForEach(providers) { Text($0.displayName).tag($0.id) }
+                                Text(tr("Provider")).relay(.body, c.ink).frame(maxWidth: .infinity, alignment: .leading)
+                                Picker(tr("Provider"), selection: Binding(get: { chosen.id }, set: { providerId = $0 })) {
+                                    ForEach(providers) { Text(tr($0.displayName)).tag($0.id) }
                                 }
                             }
                             .frame(minHeight: Grid.touch)
@@ -244,7 +244,7 @@ struct DelegateScreen: View {
                         SectionHeader("What leaves this iPhone")
                         ForEach(PrivacyDisclosure.build(chosen, model.settings.policy, searchProvider: SecretStore.get(braveKeyRef) == nil ? nil : "Brave Search"), id: \.self) { section in
                             MonoLabel(section.heading)
-                            ForEach(section.lines, id: \.self) { Text("· " + $0).relay(.bodySmall, c.ink).frame(maxWidth: .infinity, alignment: .leading) }
+                            ForEach(section.lines, id: \.self) { Text(tr("· " + $0)).relay(.bodySmall, c.ink).frame(maxWidth: .infinity, alignment: .leading) }
                         }
                         MonoText("Reminders for this slip pause while the AI works. \(chosen.billingLabel).")
                         RelayButton(sending ? "Forwarding…" : "Forward to \(chosen.displayName)", kind: .delegate, icon: "paperplane") { forward(item, chosen) }
@@ -328,8 +328,8 @@ struct ProvidersScreen: View {
 
                 SectionHeader("Connect a provider")
                 HStack {
-                    Text("Provider").relay(.body, c.ink).frame(maxWidth: .infinity, alignment: .leading)
-                    Picker("Provider", selection: $kind) { ForEach(ProviderKind.allCases, id: \.self) { Text(name($0)).tag($0) } }
+                    Text(tr("Provider")).relay(.body, c.ink).frame(maxWidth: .infinity, alignment: .leading)
+                    Picker(tr("Provider"), selection: $kind) { ForEach(ProviderKind.allCases, id: \.self) { Text(tr(name($0))).tag($0) } }
                 }
                 .frame(minHeight: Grid.touch)
                 .onChange(of: kind) { _, k in modelName = k == .ANTHROPIC ? "claude-opus-5-5" : "" }

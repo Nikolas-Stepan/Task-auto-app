@@ -13,6 +13,8 @@ val armArch = (findProperty("spillway.armArch") as String?) ?: "armv8.2-a+dotpro
 
 android {
     namespace = "app.spillway"
+    // Translation tables, shared with the iPhone app: /shared/i18n/<language>.json → assets/i18n/.
+    sourceSets.getByName("main").assets.srcDir("../shared")
     compileSdk = 36
 
     defaultConfig {

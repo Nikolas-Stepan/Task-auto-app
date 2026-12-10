@@ -1,5 +1,6 @@
 package app.spillway.ui
 
+import app.spillway.design.tr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -88,19 +89,19 @@ fun TaskFieldsEditor(f: TaskFields, onChange: (TaskFields) -> Unit, defaultPolic
     val today = LocalDate.now()
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        OutlinedTextField(f.title, { onChange(f.copy(title = it)) }, Modifier.fillMaxWidth(), label = { Text("Task") }, singleLine = true)
-        OutlinedTextField(f.notes.orEmpty(), { onChange(f.copy(notes = it.ifBlank { null })) }, Modifier.fillMaxWidth(), label = { Text("Notes") })
+        OutlinedTextField(f.title, { onChange(f.copy(title = it)) }, Modifier.fillMaxWidth(), label = { Text(tr("Task")) }, singleLine = true)
+        OutlinedTextField(f.notes.orEmpty(), { onChange(f.copy(notes = it.ifBlank { null })) }, Modifier.fillMaxWidth(), label = { Text(tr("Notes")) })
 
         // Deadline
         EditorRow("Due", f.deadline?.provenance) {
-            Text(f.deadline?.let { Format.deadline(it.value, today) } ?: "No deadline", Modifier.weight(1f))
+            Text(tr(f.deadline?.let { Format.deadline(it.value, today) } ?: "No deadline"), Modifier.weight(1f))
         }
         // Buttons on their own wrapping line: beside the date they squeezed it to one letter per line at large font sizes.
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(onClick = { pickDeadline = true }) { Text(if (f.deadline == null) "Add" else "Date") }
+            TextButton(onClick = { pickDeadline = true }) { Text(tr(if (f.deadline == null) "Add" else "Date")) }
             if (f.deadline != null) {
-                TextButton(onClick = { pickDeadlineTime = true }) { Text("Time") }
-                TextButton(onClick = { onChange(f.copy(deadline = null)) }) { Text("Clear") }
+                TextButton(onClick = { pickDeadlineTime = true }) { Text(tr("Time")) }
+                TextButton(onClick = { onChange(f.copy(deadline = null)) }) { Text(tr("Clear")) }
             }
         }
 
@@ -153,7 +154,7 @@ fun TaskFieldsEditor(f: TaskFields, onChange: (TaskFields) -> Unit, defaultPolic
             },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Only during waking hours", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            Text(tr("Only during waking hours"), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
             Switch(policy.respectQuietHours, null)
         }
 
@@ -164,14 +165,14 @@ fun TaskFieldsEditor(f: TaskFields, onChange: (TaskFields) -> Unit, defaultPolic
                 // Tapping the chip removes it; the icon's description makes that clear to screen readers.
                 InputChip(
                     selected = false, onClick = { onChange(f.copy(people = f.people - p)) },
-                    label = { Text(p.value + if (p.provenance == Provenance.AI_SUGGESTED) " (AI)" else "") },
+                    label = { Text(tr(p.value + if (p.provenance == Provenance.AI_SUGGESTED) " (AI)" else "")) },
                     trailingIcon = { Icon(Icons.Outlined.Close, "Remove ${p.value}") },
                 )
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(newPerson, { newPerson = it }, Modifier.weight(1f), label = { Text("Add person") }, singleLine = true)
-            TextButton(onClick = { if (newPerson.isNotBlank()) { onChange(f.copy(people = f.people + edited(newPerson.trim()))); newPerson = "" } }) { Text("Add") }
+            OutlinedTextField(newPerson, { newPerson = it }, Modifier.weight(1f), label = { Text(tr("Add person")) }, singleLine = true)
+            TextButton(onClick = { if (newPerson.isNotBlank()) { onChange(f.copy(people = f.people + edited(newPerson.trim()))); newPerson = "" } }) { Text(tr("Add")) }
         }
 
         // Purchase details (amount / currency / merchant)
@@ -188,7 +189,7 @@ fun TaskFieldsEditor(f: TaskFields, onChange: (TaskFields) -> Unit, defaultPolic
                     Modifier.weight(1f),
                 )
             }
-            OutlinedTextField(p.merchant.orEmpty(), { onChange(f.copy(purchase = edited(p.copy(merchant = it.ifBlank { null })))) }, Modifier.fillMaxWidth(), label = { Text("Merchant") }, singleLine = true)
+            OutlinedTextField(p.merchant.orEmpty(), { onChange(f.copy(purchase = edited(p.copy(merchant = it.ifBlank { null })))) }, Modifier.fillMaxWidth(), label = { Text(tr("Merchant")) }, singleLine = true)
         }
 
         // Ambiguities: shown as questions, never silently resolved.
@@ -197,7 +198,7 @@ fun TaskFieldsEditor(f: TaskFields, onChange: (TaskFields) -> Unit, defaultPolic
                 Note(c.question, attention = true)
                 OutlinedTextField(c.answer.orEmpty(), { a ->
                     onChange(f.copy(clarifications = f.clarifications.toMutableList().also { it[i] = c.copy(answer = a.ifBlank { null }) }))
-                }, Modifier.fillMaxWidth(), label = { Text("Your answer (optional)") })
+                }, Modifier.fillMaxWidth(), label = { Text(tr("Your answer (optional)")) })
             }
         }
     }
@@ -208,7 +209,7 @@ fun TaskFieldsEditor(f: TaskFields, onChange: (TaskFields) -> Unit, defaultPolic
     if (pickDeadlineTime) PickTime(f.deadline?.value?.time, onDismiss = { pickDeadlineTime = false }, onPicked = { t ->
         f.deadline?.let { onChange(f.copy(deadline = edited(it.value.copy(time = t, phrase = null)))) }
     }, extraButton = {
-        TextButton(onClick = { f.deadline?.let { onChange(f.copy(deadline = edited(it.value.copy(time = null)))) }; pickDeadlineTime = false }) { Text("No time") }
+        TextButton(onClick = { f.deadline?.let { onChange(f.copy(deadline = edited(it.value.copy(time = null)))) }; pickDeadlineTime = false }) { Text(tr("No time")) }
     })
 }
 

@@ -1,5 +1,7 @@
 package app.spillway.design.components
 
+import app.spillway.design.raw
+import app.spillway.design.tr
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -86,7 +88,7 @@ fun TrackRow(event: TrackEvent, first: Boolean, last: Boolean, modifier: Modifie
     } else 1f
     Row(
         modifier.fillMaxWidth().height(IntrinsicSize.Min)
-            .semantics(mergeDescendants = true) { contentDescription = "${event.state.word}. ${event.title}. ${event.detail.orEmpty()} ${event.time}" },
+            .semantics(mergeDescendants = true) { contentDescription = tr("${event.state.word}. ${event.title}. ${event.detail.orEmpty()} ${event.time}" )},
     ) {
         MonoText(event.time, Modifier.width(52.dp).padding(top = 2.dp), maxLines = 1)
         Box(Modifier.width(28.dp).fillMaxHeight()) {
@@ -130,8 +132,8 @@ fun TrackRow(event: TrackEvent, first: Boolean, last: Boolean, modifier: Modifie
                     },
                 )
             }
-            Text(event.title, style = Relay.type.body, color = c.ink)
-            event.detail?.let { Text(it, style = Relay.type.bodySmall, color = c.inkMuted) }
+            Text(tr(event.title), style = Relay.type.body, color = c.ink)
+            event.detail?.let { Text(tr(it), style = Relay.type.bodySmall, color = c.inkMuted) }
             event.evidence.forEach { ev -> EvidenceLine(ev) }
         }
     }
@@ -171,7 +173,7 @@ fun AuthorisationSlip(
             }
         }
         if (warning != null) Notice(warning, tone = Tone.EXCEPTION, title = "Check")
-        Text("Why you're asked: $reason", style = Relay.type.bodySmall, color = Relay.colors.inkMuted)
+        Text(tr("Why you're asked: $reason"), style = Relay.type.bodySmall, color = Relay.colors.inkMuted)
     }
 }
 
@@ -203,7 +205,7 @@ fun ConfirmationReceipt(
             }
             SlipTitle(title)
             if (statusNote != null) MonoText(statusNote.uppercase(), color = c.ink)
-            SelectionContainer { Text(summary, style = Relay.type.body, color = c.ink) }
+            SelectionContainer { Text(raw(summary), style = Relay.type.body, color = c.ink) }
             Hairline()
             if (evidence.isEmpty()) {
                 Text(

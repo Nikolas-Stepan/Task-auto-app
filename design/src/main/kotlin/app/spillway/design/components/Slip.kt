@@ -1,5 +1,7 @@
 package app.spillway.design.components
 
+import app.spillway.design.raw
+import app.spillway.design.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -89,7 +91,7 @@ fun FieldRow(
     val base = modifier
         .fillMaxWidth()
         .then(if (onClick != null) Modifier.defaultMinSize(minHeight = Grid.touch).clickable(role = Role.Button, onClickLabel = onClickLabel, onClick = onClick) else Modifier)
-        .semantics(mergeDescendants = true) { contentDescription = "$label: $value" + (origin?.let { ", ${it.spoken}" } ?: "") }
+        .semantics(mergeDescendants = true) { contentDescription = tr("$label: $value" + (origin?.let { ", ${it.spoken}" } ?: "") )}
         .padding(vertical = Grid.x1)
     if (largeText()) {
         // At large font scales the label sits above the value so neither is truncated.
@@ -101,7 +103,7 @@ fun FieldRow(
             Row(Modifier.height(IntrinsicSize.Min)) {
                 OriginBar(origin)
                 Spacer(Modifier.width(Grid.x2))
-                Text(value, Modifier.weight(1f), style = Relay.type.body, color = valueColor)
+                Text(tr(value), Modifier.weight(1f), style = Relay.type.body, color = valueColor)
             }
         }
         return
@@ -110,7 +112,7 @@ fun FieldRow(
         MonoLabel(label, Modifier.width(76.dp))
         OriginBar(origin)
         Spacer(Modifier.width(Grid.x2))
-        Text(value, Modifier.weight(1f), style = Relay.type.body, color = valueColor, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        Text(tr(value), Modifier.weight(1f), style = Relay.type.body, color = valueColor, maxLines = 3, overflow = TextOverflow.Ellipsis)
         if (origin != null) OriginMark(origin)
     }
 }
@@ -201,5 +203,5 @@ fun SlipActions(modifier: Modifier = Modifier, content: @Composable FlowRowScope
 /** The headline of a slip. */
 @Composable
 fun SlipTitle(text: String, modifier: Modifier = Modifier, maxLines: Int = 3) {
-    Text(text, modifier, style = Relay.type.title, color = Relay.colors.ink, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+    Text(raw(text), modifier, style = Relay.type.title, color = Relay.colors.ink, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
 }

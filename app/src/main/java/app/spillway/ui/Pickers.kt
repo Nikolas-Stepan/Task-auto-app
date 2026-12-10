@@ -1,5 +1,6 @@
 package app.spillway.ui
 
+import app.spillway.design.tr
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
@@ -32,9 +33,9 @@ fun PickDate(initial: LocalDate?, onDismiss: () -> Unit, onPicked: (LocalDate) -
             TextButton(onClick = {
                 state.selectedDateMillis?.let { onPicked(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) }
                 onDismiss()
-            }) { Text("OK") }
+            }) { Text(tr("OK")) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } },
     ) { DatePicker(state) }
 }
 
@@ -44,8 +45,8 @@ fun PickTime(initial: LocalTime?, onDismiss: () -> Unit, onPicked: (LocalTime) -
     val state = rememberTimePickerState(t.hour, t.minute)
     AlertDialog(
         onDismissRequest = onDismiss,
-        confirmButton = { TextButton(onClick = { onPicked(LocalTime.of(state.hour, state.minute)); onDismiss() }) { Text("OK") } },
-        dismissButton = { extraButton?.invoke() ?: TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton(onClick = { onPicked(LocalTime.of(state.hour, state.minute)); onDismiss() }) { Text(tr("OK")) } },
+        dismissButton = { extraButton?.invoke() ?: TextButton(onClick = onDismiss) { Text(tr("Cancel")) } },
         text = { TimePicker(state) },
     )
 }
@@ -63,9 +64,9 @@ fun PickDateTime(initialDate: LocalDate?, initialTime: LocalTime?, onDismiss: ()
 fun <T> Choice(label: String, current: T, options: List<T>, name: (T) -> String, onChoose: (T) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        OutlinedButton(onClick = { open = true }) { Text("$label: ${name(current)}") }
+        OutlinedButton(onClick = { open = true }) { Text(tr("$label: ${name(current)}")) }
         DropdownMenu(open, onDismissRequest = { open = false }) {
-            options.forEach { o -> DropdownMenuItem(text = { Text(name(o)) }, onClick = { open = false; onChoose(o) }) }
+            options.forEach { o -> DropdownMenuItem(text = { Text(tr(name(o))) }, onClick = { open = false; onChoose(o) }) }
         }
     }
 }

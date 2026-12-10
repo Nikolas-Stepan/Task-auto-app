@@ -46,7 +46,7 @@ public struct RelayButton: View {
         Button(action: action) {
             HStack(spacing: Grid.x2) {
                 if let icon { Image(systemName: icon).font(.system(size: 15, weight: .semibold)).accessibilityHidden(true) }
-                Text(text).relay(.label).lineLimit(2).multilineTextAlignment(.center)
+                Text(tr(text)).relay(.label).lineLimit(2).multilineTextAlignment(.center)
             }
             .foregroundStyle(style.fg)
             .padding(.horizontal, kind == .quiet ? Grid.x3 : Grid.x5)
@@ -175,7 +175,7 @@ public struct MonoLabel: View {
     let text: String, color: Color?, lines: Int
     @Environment(\.relayColors) private var c
     public init(_ text: String, color: Color? = nil, lines: Int = 1) { self.text = text; self.color = color; self.lines = lines }
-    public var body: some View { Text(text.uppercased()).relay(.monoLabel, color ?? c.inkMuted).lineLimit(lines) }
+    public var body: some View { Text(tr(text.uppercased())).relay(.monoLabel, color ?? c.inkMuted).lineLimit(lines) }
 }
 
 /// Monospaced metadata line (timestamps, engine names, token counts).
@@ -183,7 +183,7 @@ public struct MonoText: View {
     let text: String, color: Color?, lines: Int?
     @Environment(\.relayColors) private var c
     public init(_ text: String, color: Color? = nil, lines: Int? = nil) { self.text = text; self.color = color; self.lines = lines }
-    public var body: some View { Text(text).relay(.mono, color ?? c.inkMuted).lineLimit(lines) }
+    public var body: some View { Text(tr(text)).relay(.mono, color ?? c.inkMuted).lineLimit(lines) }
 }
 
 /// A deterministic, human-readable reference for any id, e.g. "D-4F2A-91". Same id → same reference on both
@@ -207,10 +207,10 @@ public struct SectionHeader<Trailing: View>: View {
 
     public var body: some View {
         HStack(spacing: Grid.x2) {
-            Text(title).relay(.title, c.ink).accessibilityAddTraits(.isHeader)
+            Text(tr(title)).relay(.title, c.ink).accessibilityAddTraits(.isHeader)
             if let count {
-                Text("\(count)").relay(.monoLabel, c.inkMuted).padding(.horizontal, 7).padding(.vertical, 3)
-                    .background(c.paperSunken, in: Capsule()).accessibilityLabel("\(count) slips")
+                Text(tr("\(count)")).relay(.monoLabel, c.inkMuted).padding(.horizontal, 7).padding(.vertical, 3)
+                    .background(c.paperSunken, in: Capsule()).accessibilityLabel(tr("\(count) slips"))
             }
             Spacer(minLength: Grid.x2)
             trailing
@@ -256,7 +256,7 @@ public struct Notice<Action: View>: View {
             if let title {
                 HStack(spacing: Grid.x2) { ToneGlyph(tone, size: 9); MonoLabel(title, color: tone.ink(c), lines: 2) }
             }
-            Text(text).relay(.bodySmall, c.ink).fixedSize(horizontal: false, vertical: true)
+            Text(tr(text)).relay(.bodySmall, c.ink).fixedSize(horizontal: false, vertical: true)
             action
         }
         .padding(Grid.x4)
@@ -296,8 +296,8 @@ public struct EmptyState<Action: View>: View {
         VStack(spacing: Grid.x3) {
             Image(systemName: icon).font(.system(size: 30, weight: .medium)).foregroundStyle(c.ink)
                 .frame(width: 76, height: 76).background(c.signal.opacity(0.28), in: Circle()).accessibilityHidden(true)
-            Text(title).relay(.headline, c.ink).multilineTextAlignment(.center)
-            Text(message).relay(.body, c.inkMuted).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            Text(tr(title)).relay(.headline, c.ink).multilineTextAlignment(.center)
+            Text(tr(message)).relay(.body, c.inkMuted).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             action.padding(.top, Grid.x2)
         }
         .padding(.horizontal, Grid.x6).padding(.vertical, Grid.x8)
@@ -379,13 +379,13 @@ public struct FieldRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 MonoLabel(label, lines: 2)
                 if let origin { OriginMark(origin) }
-                HStack(spacing: Grid.x2) { bar; Text(value).relay(.body, valueColor ?? c.ink).fixedSize(horizontal: false, vertical: true) }
+                HStack(spacing: Grid.x2) { bar; Text(tr(value)).relay(.body, valueColor ?? c.ink).fixedSize(horizontal: false, vertical: true) }
             }
         } else {
             HStack(spacing: Grid.x2) {
                 MonoLabel(label).frame(width: 76, alignment: .leading)
                 bar
-                Text(value).relay(.body, valueColor ?? c.ink).lineLimit(3).frame(maxWidth: .infinity, alignment: .leading)
+                Text(tr(value)).relay(.body, valueColor ?? c.ink).lineLimit(3).frame(maxWidth: .infinity, alignment: .leading)
                 if let origin { OriginMark(origin) }
             }
         }
@@ -540,7 +540,7 @@ public struct SlipTitle: View {
     let text: String, lines: Int
     @Environment(\.relayColors) private var c
     public init(_ text: String, lines: Int = 3) { self.text = text; self.lines = lines }
-    public var body: some View { Text(text).relay(.title, c.ink).lineLimit(lines).multilineTextAlignment(.leading) }
+    public var body: some View { Text(verbatim: text).relay(.title, c.ink).lineLimit(lines).multilineTextAlignment(.leading) }
 }
 
 /// A rubber stamp: double-ruled frame, tilted, in the tone's colour. When `animate` is true it lands – scales down
@@ -558,7 +558,7 @@ public struct ConfirmationStamp: View {
 
     public var body: some View {
         let color = tone.ink(c)
-        Text(text.uppercased()).relay(.stamp, color).lineLimit(1).minimumScaleFactor(0.5)
+        Text(tr(text.uppercased())).relay(.stamp, color).lineLimit(1).minimumScaleFactor(0.5)
             .padding(.horizontal, 10).padding(.vertical, 5)
             .overlay { Rectangle().strokeBorder(color, lineWidth: 1) }
             .padding(3)
@@ -588,8 +588,8 @@ public struct SettingRow<Trailing: View>: View {
 
     private var texts: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title).relay(.body, c.ink).fixedSize(horizontal: false, vertical: true)
-            if let detail { Text(detail).relay(.bodySmall, c.inkMuted).fixedSize(horizontal: false, vertical: true) }
+            Text(tr(title)).relay(.body, c.ink).fixedSize(horizontal: false, vertical: true)
+            if let detail { Text(tr(detail)).relay(.bodySmall, c.inkMuted).fixedSize(horizontal: false, vertical: true) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -634,8 +634,8 @@ public struct ToggleRow: View {
         VStack(spacing: 0) {
             Toggle(isOn: $isOn) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).relay(.body, c.ink).fixedSize(horizontal: false, vertical: true)
-                    if let detail { Text(detail).relay(.bodySmall, c.inkMuted).fixedSize(horizontal: false, vertical: true) }
+                    Text(tr(title)).relay(.body, c.ink).fixedSize(horizontal: false, vertical: true)
+                    if let detail { Text(tr(detail)).relay(.bodySmall, c.inkMuted).fixedSize(horizontal: false, vertical: true) }
                 }
             }
             // The switch thumb is always white, so the dark palette's cream ink would hide it.

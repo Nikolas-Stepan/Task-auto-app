@@ -54,7 +54,7 @@ struct SlipChips: View {
     private func chip(_ icon: String, _ text: String, _ color: Color? = nil) -> some View {
         HStack(spacing: 5) {
             Image(systemName: icon).font(.system(size: 12, weight: .semibold)).accessibilityHidden(true)
-            Text(text).relay(.bodySmall).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+            Text(tr(text)).relay(.bodySmall).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
         }
         .foregroundStyle(color ?? c.inkMuted).padding(.horizontal, 10).padding(.vertical, 5)
         .background((color ?? c.ink).opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -120,13 +120,13 @@ struct TaskSlip: View {
                     RelayButton("Done", kind: .confirm, icon: "checkmark") { model.done(item) }
                     RelayButton(inHand ? "Not now" : "Later", kind: .secondary, icon: "clock.arrow.circlepath") { model.later(item) }
                     Menu {
-                        if !inHand { Button("Start now") { model.start(item) } }
-                        Button("Skip ahead") { model.skipAhead(item) }
+                        if !inHand { Button(tr("Start now")) { model.start(item) } }
+                        Button(tr("Skip ahead")) { model.skipAhead(item) }
                     } label: {
                         Image(systemName: "ellipsis").font(.system(size: 20, weight: .medium))
                             .frame(width: Grid.touch, height: Grid.touch).contentShape(Rectangle())
                     }
-                    .accessibilityLabel("More actions")
+                    .accessibilityLabel(tr("More actions"))
                 }
                 .padding(.top, Grid.x1)
             }
@@ -147,7 +147,7 @@ struct BackBar<Trailing: View>: View {
         VStack(spacing: 0) {
             HStack(spacing: Grid.x1) {
                 RelayIconButton("chevron.backward", "Back") { dismiss() }
-                Text(title).relay(.title, c.ink).lineLimit(2).accessibilityAddTraits(.isHeader).frame(maxWidth: .infinity, alignment: .leading)
+                Text(tr(title)).relay(.title, c.ink).lineLimit(2).accessibilityAddTraits(.isHeader).frame(maxWidth: .infinity, alignment: .leading)
                 trailing
             }
             .padding(.horizontal, Grid.x1)
@@ -169,8 +169,8 @@ struct DestinationHeader<Trailing: View>: View {
     var body: some View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: Grid.x1) {
-                Text(title).relay(.display, c.ink).accessibilityAddTraits(.isHeader)
-                Text(status).relay(.bodySmall, c.inkMuted).lineLimit(3)
+                Text(tr(title)).relay(.display, c.ink).accessibilityAddTraits(.isHeader)
+                Text(tr(status)).relay(.bodySmall, c.inkMuted).lineLimit(3)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             trailing

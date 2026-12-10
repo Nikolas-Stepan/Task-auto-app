@@ -59,6 +59,16 @@ final class SmokeUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Desk"].waitForExistence(timeout: 10))
     }
 
+    /// The app follows the device language: in Slovak the Desk is "Stôl" and Settings are "Nastavenia".
+    func testShowsSlovakWhenTheDeviceIsSlovak() {
+        app.launchArguments = ["-uitest", "-AppleLanguages", "(sk)"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Stôl"].waitForExistence(timeout: 20))
+        shot("30-slovak-desk")
+        XCTAssertFalse(app.staticTexts["Desk"].exists)
+        app.terminate()
+    }
+
     func testTypeSortFileAndActOnASlip() {
         continueAfterFailure = false
         app.launchArguments = ["-uitest"]

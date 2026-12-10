@@ -1,5 +1,6 @@
 package app.spillway.design.components
 
+import app.spillway.design.tr
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -148,15 +149,15 @@ fun RecordingLamp(state: DeckState, modifier: Modifier = Modifier) {
 fun DeckCounter(elapsedMs: Long, state: DeckState, modifier: Modifier = Modifier) {
     val (main, tenths) = deckTime(elapsedMs)
     val base = Relay.type.timer
-    BoxWithConstraints(modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = "Elapsed ${elapsedMs / 1000} seconds" }) {
+    BoxWithConstraints(modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = tr("Elapsed ${elapsedMs / 1000} seconds" )}) {
         val density = LocalDensity.current
         // Plex Mono advance ≈ 0.6 em; "00:00.0" is 7 glyphs (tenths at 45%).
         val fitPx = with(density) { maxWidth.toPx() } / (5.9f * 0.6f)
         val wantPx = with(density) { base.fontSize.toPx() }
         val sizeSp = with(density) { min(wantPx, fitPx).toSp() }
         Row(verticalAlignment = Alignment.Bottom) {
-            Text(main, style = base.copy(fontSize = sizeSp, lineHeight = sizeSp), color = if (state == DeckState.READY) Relay.colors.inkMuted else Relay.colors.ink, maxLines = 1, softWrap = false)
-            Text(tenths, Modifier.padding(bottom = (sizeSp.value * 0.12f).dp), style = base.copy(fontSize = sizeSp * 0.45f, lineHeight = sizeSp * 0.45f), color = Relay.colors.inkMuted, maxLines = 1, softWrap = false)
+            Text(tr(main), style = base.copy(fontSize = sizeSp, lineHeight = sizeSp), color = if (state == DeckState.READY) Relay.colors.inkMuted else Relay.colors.ink, maxLines = 1, softWrap = false)
+            Text(tr(tenths), Modifier.padding(bottom = (sizeSp.value * 0.12f).dp), style = base.copy(fontSize = sizeSp * 0.45f, lineHeight = sizeSp * 0.45f), color = Relay.colors.inkMuted, maxLines = 1, softWrap = false)
         }
     }
 }

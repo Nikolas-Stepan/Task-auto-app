@@ -1,5 +1,7 @@
 package app.spillway.ui
 
+import app.spillway.design.raw
+import app.spillway.design.tr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.clickable
@@ -126,9 +128,9 @@ fun TaskDetailScreen(nav: NavController, occurrenceId: String, openIntent: Strin
                                     Box {
                                         RelayButton("Skip ahead", { skipMenu = true }, kind = ButtonKind.SECONDARY, icon = RelayIcons.SkipAhead)
                                         DropdownMenu(skipMenu, { skipMenu = false }) {
-                                            DropdownMenuItem({ Text("Default (" + skipLabel(settings.reminders.skipAhead.targetFor(task.reminder.interval)) + ")") }, { skipMenu = false; actions.skipAhead(item) })
+                                            DropdownMenuItem({ Text(tr("Default (" + skipLabel(settings.reminders.skipAhead.targetFor(task.reminder.interval)) + ")")) }, { skipMenu = false; actions.skipAhead(item) })
                                             listOf(SkipTarget.Hours(3), SkipTarget.TomorrowMorning, SkipTarget.Days(3), SkipTarget.Days(7)).forEach { t ->
-                                                DropdownMenuItem({ Text(skipLabel(t)) }, { skipMenu = false; actions.skipAhead(item, t) })
+                                                DropdownMenuItem({ Text(tr(skipLabel(t))) }, { skipMenu = false; actions.skipAhead(item, t) })
                                             }
                                         }
                                     }
@@ -138,7 +140,7 @@ fun TaskDetailScreen(nav: NavController, occurrenceId: String, openIntent: Strin
                             }),
                         ) {
                             SlipTitle(task.shownTitle, maxLines = 6)
-                            task.notes?.let { Text(it, style = Relay.type.bodySmall, color = Relay.colors.ink) }
+                            task.notes?.let { Text(raw(it), style = Relay.type.bodySmall, color = Relay.colors.ink) }
                             TaskSlipFields(item, now, zone)
                             FieldRow("Interval", Format.interval(task.reminder.interval).replaceFirstChar { it.uppercase() } + if (task.reminder.respectQuietHours) " · waking hours" else "", origin = task.reminder.provenance.origin())
                             if (occ.assignee == Assignee.USER && occ.status != OccurrenceStatus.AI_WORKING) FieldRow("Owner", "You")
@@ -167,7 +169,7 @@ fun TaskDetailScreen(nav: NavController, occurrenceId: String, openIntent: Strin
                                     val (msg, done) = graph.tasks.toggleCheck(task.id, i) ?: return@launch
                                     val undo = done?.undo
                                     if (undo == null) snackbar.showSnackbar(msg)
-                                    else if (snackbar.showSnackbar(msg, actionLabel = "Undo", duration = androidx.compose.material3.SnackbarDuration.Long) == androidx.compose.material3.SnackbarResult.ActionPerformed)
+                                    else if (snackbar.showSnackbar(msg, actionLabel = tr("Undo"), duration = androidx.compose.material3.SnackbarDuration.Long) == androidx.compose.material3.SnackbarResult.ActionPerformed)
                                         graph.tasks.act(done.occurrence.id, undo)
                                 }
                             }.padding(vertical = Grid.x1),
@@ -232,7 +234,7 @@ fun TaskDetailScreen(nav: NavController, occurrenceId: String, openIntent: Strin
 
                 transcript?.let { t ->
                     item(key = "h-said") { SectionHeader("What you said") }
-                    item(key = "said") { Text("“$t”", style = Relay.type.body, color = Relay.colors.inkMuted) }
+                    item(key = "said") { Text(tr("“$t”"), style = Relay.type.body, color = Relay.colors.inkMuted) }
                 }
 
                 item(key = "h-history") { SectionHeader("Delivery record") }
@@ -257,10 +259,10 @@ fun TaskDetailScreen(nav: NavController, occurrenceId: String, openIntent: Strin
     }
     if (confirmArchive && task != null) AlertDialog(
         onDismissRequest = { confirmArchive = false },
-        title = { Text("Remove this slip?") },
-        text = { Text("Notices stop and it leaves your lists. Its record is kept.") },
-        confirmButton = { TextButton(onClick = { confirmArchive = false; scope.launch { graph.tasks.archiveTask(task.id); nav.popBackStack() } }) { Text("Remove") } },
-        dismissButton = { TextButton(onClick = { confirmArchive = false }) { Text("Keep") } },
+        title = { Text(tr("Remove this slip?")) },
+        text = { Text(tr("Notices stop and it leaves your lists. Its record is kept.")) },
+        confirmButton = { TextButton(onClick = { confirmArchive = false; scope.launch { graph.tasks.archiveTask(task.id); nav.popBackStack() } }) { Text(tr("Remove")) } },
+        dismissButton = { TextButton(onClick = { confirmArchive = false }) { Text(tr("Keep")) } },
     )
     delegating?.let { d ->
         DelegateSheet(d, onDismiss = { delegating = null }, onStarted = { jobId -> delegating = null; actions.forwarded(d); nav.navigate(Dest.job(jobId)) }, nav = nav)

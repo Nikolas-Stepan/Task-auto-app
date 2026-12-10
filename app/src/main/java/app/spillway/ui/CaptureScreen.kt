@@ -1,5 +1,7 @@
 package app.spillway.ui
 
+import app.spillway.design.raw
+import app.spillway.design.tr
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -122,7 +124,7 @@ fun CaptureScreen(nav: NavController, vm: CaptureViewModel, autoStart: Boolean) 
             )
 
             if (ui.phase == CapturePhase.RECORDING) {
-                if (ui.usingSystemRecognizer && ui.partial.isNotBlank()) Text(ui.partial, style = Relay.type.body, color = Relay.colors.inkMuted, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                if (ui.usingSystemRecognizer && ui.partial.isNotBlank()) Text(raw(ui.partial), style = Relay.type.body, color = Relay.colors.inkMuted, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                 MonoText("Cancel discards the recording. Audio never leaves this phone.")
             }
             if (ui.phase == CapturePhase.TRANSCRIBING) MonoText("One model is loaded at a time, so this can take a moment.")

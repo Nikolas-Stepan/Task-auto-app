@@ -26,13 +26,18 @@ targets:
   Spillway:
     type: application
     platform: iOS
-    sources: [App, Shared]
+    sources:
+      - App
+      - Shared
+      # Translation tables, shared with the Android app. Copied as the folder "i18n".
+      - path: ../shared/i18n
+        type: folder
     info:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: Spillway
         UILaunchScreen: {}
-        CFBundleLocalizations: [en, ar]
+        CFBundleLocalizations: [en, sk, cs, de, fr, es, pt, it, nl, pl, uk, ru, tr, ar, sv, zh, ja, ko, hi]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UISupportedInterfaceOrientations~ipad:
           - UIInterfaceOrientationPortrait

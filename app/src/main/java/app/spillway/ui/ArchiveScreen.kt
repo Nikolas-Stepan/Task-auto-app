@@ -1,5 +1,7 @@
 package app.spillway.ui
 
+import app.spillway.design.raw
+import app.spillway.design.tr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -123,7 +125,7 @@ fun ArchiveScreen(nav: NavController) {
                             status = { StatusTag(stateLabel(j.state), stateTone(j)) },
                         ) {
                             SlipTitle(j.taskTitle, maxLines = 2)
-                            j.failure?.let { Text(it, style = Relay.type.bodySmall, color = Relay.colors.ink) }
+                            j.failure?.let { Text(tr(it), style = Relay.type.bodySmall, color = Relay.colors.ink) }
                             FieldRow("Closed", trackTime(j.updatedAtEpochMs, zone))
                         }
                         val provider = settings.providers.firstOrNull { it.id == j.providerId }?.displayName
@@ -154,11 +156,11 @@ private fun TranscriptSlip(c: CaptureEntity, open: Boolean, zone: ZoneId, modifi
         onClick = onToggle, onClickLabel = if (open) "Collapse transcript" else "Show full transcript",
     ) {
         MonoText(Instant.ofEpochMilli(c.createdAt).atZone(zone).format(filedFmt) + " · " + (c.sttEngine ?: "typed"))
-        Text(text, style = Relay.type.body, color = Relay.colors.ink, maxLines = if (open) Int.MAX_VALUE else 3)
+        Text(tr(text), style = Relay.type.body, color = Relay.colors.ink, maxLines = if (open) Int.MAX_VALUE else 3)
         if (open) {
             if (c.editedTranscript != null && c.editedTranscript != c.transcript) {
                 SectionHeader("As heard")
-                SelectionContainer { Text(c.transcript, style = Relay.type.bodySmall, color = Relay.colors.inkMuted) }
+                SelectionContainer { Text(raw(c.transcript), style = Relay.type.bodySmall, color = Relay.colors.inkMuted) }
             }
             FieldRow("Read by", c.extractor)
             count?.let { FieldRow("Became", if (it == 1) "1 slip" else "$it slips") }

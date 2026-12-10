@@ -1,3 +1,4 @@
+import RelayDesign
 import SpillwayCore
 import UserNotifications
 
@@ -16,7 +17,7 @@ final class Reminders: NSObject, UNUserNotificationCenterDelegate {
         center.delegate = self
         // iOS shows at most four buttons on a notice; these are the same four as on a slip.
         let actions = [("START", "Start now"), ("LATER", "Later"), ("SKIP", "Skip ahead"), ("DONE", "Done")]
-            .map { UNNotificationAction(identifier: $0.0, title: $0.1, options: []) }
+            .map { UNNotificationAction(identifier: $0.0, title: tr($0.1), options: []) }
         center.setNotificationCategories([UNNotificationCategory(identifier: Self.category, actions: actions, intentIdentifiers: [])])
     }
 
@@ -30,9 +31,9 @@ final class Reminders: NSObject, UNUserNotificationCenterDelegate {
 
     static func metaLine(_ item: TaskItem, _ now: Instant, _ zone: ZoneId) -> String {
         var parts = [String]()
-        if let due = item.dueAt { parts.append("Due " + Format.whenShort(due, now, zone)) }
-        if let r = item.task.recurrence { parts.append(Format.recurrence(r.value)) }
-        return parts.isEmpty ? "Whenever suits you" : parts.joined(separator: " · ")
+        if let due = item.dueAt { parts.append(tr("Due") + " " + tr(Format.whenShort(due, now, zone))) }
+        if let r = item.task.recurrence { parts.append(tr(Format.recurrence(r.value))) }
+        return parts.isEmpty ? tr("Whenever suits you") : parts.joined(separator: " · ")
     }
 
     /// Replaces the pending notices with `shots`.

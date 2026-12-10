@@ -1,5 +1,6 @@
 package app.spillway.design.components
 
+import app.spillway.design.tr
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -54,6 +55,6 @@ fun ConfirmationStamp(text: String, modifier: Modifier = Modifier, tone: Tone = 
             .drawBehind { drawRect(color, style = Stroke(1.dp.toPx())) }
             .padding(horizontal = 10.dp, vertical = 5.dp),
     ) {
-        Text(text.uppercase(), style = Relay.type.stamp, color = color, maxLines = 1, softWrap = false)
+        Text(tr(text.uppercase()), style = Relay.type.stamp, color = color, maxLines = 1, softWrap = false)
     }
 }

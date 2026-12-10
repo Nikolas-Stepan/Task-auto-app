@@ -1,5 +1,6 @@
 package app.spillway.ui
 
+import app.spillway.design.tr
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -240,7 +241,7 @@ fun JobDetailScreen(nav: NavController, jobId: String) {
                 items(r.artifacts, key = { "a-" + it.title }) { a ->
                     DispatchSlip(kind = "Enclosure") {
                         SlipTitle(a.title)
-                        SelectionContainer { Text(a.content, style = Relay.type.bodySmall, color = Relay.colors.ink) }
+                        SelectionContainer { Text(tr(a.content), style = Relay.type.bodySmall, color = Relay.colors.ink) }
                         a.links.forEach { l -> RelayButton(l, { openUrl(context, l) }, kind = ButtonKind.QUIET) }
                     }
                 }
@@ -266,20 +267,20 @@ fun JobDetailScreen(nav: NavController, jobId: String) {
 
     if (showPrivacy) {
         val p = settings.providers.firstOrNull { it.id == job?.providerId }
-        AlertDialog(onDismissRequest = { showPrivacy = false }, confirmButton = { TextButton(onClick = { showPrivacy = false }) { Text("Close") } },
-            title = { Text("What leaves this phone") },
+        AlertDialog(onDismissRequest = { showPrivacy = false }, confirmButton = { TextButton(onClick = { showPrivacy = false }) { Text(tr("Close")) } },
+            title = { Text(tr("What leaves this phone")) },
             text = {
-                LazyColumn { if (p == null) item { Text("Provider removed.") } else PrivacyDisclosure.build(p, settings.policy, if (graph.secrets.has(BRAVE_KEY_REF)) "Brave Search API" else null).forEach { s ->
-                    item { Text(s.heading, style = Relay.type.title, modifier = Modifier.padding(top = Grid.x2)) }
-                    items(s.lines) { Text("• $it", style = Relay.type.bodySmall) }
+                LazyColumn { if (p == null) item { Text(tr("Provider removed.")) } else PrivacyDisclosure.build(p, settings.policy, if (graph.secrets.has(BRAVE_KEY_REF)) "Brave Search API" else null).forEach { s ->
+                    item { Text(tr(s.heading), style = Relay.type.title, modifier = Modifier.padding(top = Grid.x2)) }
+                    items(s.lines) { Text(tr("• $it"), style = Relay.type.bodySmall) }
                 } }
             })
     }
     if (confirmCancel) AlertDialog(onDismissRequest = { confirmCancel = false },
-        title = { Text("Stop this dispatch?") },
-        text = { Text("Anything already done (a sent message, a placed order) stays done. Reminders for the slip resume.") },
-        confirmButton = { TextButton(onClick = { confirmCancel = false; act { graph.agentJobs.cancel(jobId) } }) { Text("Stop") } },
-        dismissButton = { TextButton(onClick = { confirmCancel = false }) { Text("Keep going") } })
+        title = { Text(tr("Stop this dispatch?")) },
+        text = { Text(tr("Anything already done (a sent message, a placed order) stays done. Reminders for the slip resume.")) },
+        confirmButton = { TextButton(onClick = { confirmCancel = false; act { graph.agentJobs.cancel(jobId) } }) { Text(tr("Stop")) } },
+        dismissButton = { TextButton(onClick = { confirmCancel = false }) { Text(tr("Keep going")) } })
 }
 
 /** One side effect from the write-ahead ledger, with the evidence the app holds for it. */
@@ -312,7 +313,7 @@ private fun PendingSlip(
             stub = { SlipActions { RelayButton("Send answer", { onAnswer(text.trim()) }, Modifier.weight(1f), enabled = text.isNotBlank() && !busy) } },
         ) {
             SlipTitle(p.question)
-            OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), label = { Text("Your answer") })
+            OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), label = { Text(tr("Your answer")) })
         }
         is PendingInput.ConfirmOutcome -> DispatchSlip(
             kind = "Confirm what happened", ref = j.ref(), tone = Tone.SIGNAL, status = { StatusTag("Needs you", Tone.SIGNAL) },
@@ -327,7 +328,7 @@ private fun PendingSlip(
             ledger.firstOrNull { it.key == p.actionKey }?.let { rec -> handOffIntent(rec)?.let { (label, intent) ->
                 RelayButton(label, { startSafely(context, intent) }, kind = ButtonKind.SECONDARY, icon = RelayIcons.Forward)
             } }
-            OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), label = { Text("Reference (order number, optional)") }, singleLine = true)
+            OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), label = { Text(tr("Reference (order number, optional)")) }, singleLine = true)
             Note("Don't enter card numbers or gift-card codes here – only the order or confirmation number.")
         }
     }

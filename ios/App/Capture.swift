@@ -199,16 +199,16 @@ struct CaptureScreen: View {
                     if editor {
                         VStack(alignment: .leading, spacing: Grid.x1) {
                             MonoLabel(capture.sttEngine != nil ? "Transcript" : "Write what's on your mind")
-                            TextField("Call the dentist tomorrow, buy milk and eggs…", text: $capture.transcript, axis: .vertical)
+                            TextField(tr("Call the dentist tomorrow, buy milk and eggs…"), text: $capture.transcript, axis: .vertical)
                                 .relay(.body, c.ink).lineLimit(6...).focused($focused)
                                 .padding(Grid.x4).background(c.paperRaised, in: RoundedRectangle(cornerRadius: Radii.control, style: .continuous))
                                 .overlay { RoundedRectangle(cornerRadius: Radii.control, style: .continuous).strokeBorder(focused ? c.ink : c.rule, lineWidth: focused ? 2 : 1) }
-                                .accessibilityLabel("Transcript")
+                                .accessibilityLabel(tr("Transcript"))
                                 // Also on the keyboard: on an iPad its shortcut bar can sit over the button below.
                                 .toolbar {
                                     ToolbarItemGroup(placement: .keyboard) {
                                         Spacer()
-                                        Button("Make slips") { focused = false; Task { await capture.extract(model) } }.disabled(!hasText)
+                                        Button(tr("Make slips")) { focused = false; Task { await capture.extract(model) } }.disabled(!hasText)
                                     }
                                 }
                         }
@@ -251,7 +251,7 @@ private struct Deck: View {
             }
             .accessibilityElement(children: .combine)
             TimelineView(.periodic(from: .now, by: 0.5)) { tick in
-                Text(counter(tick.date)).relay(.timer, recording ? c.ink : c.inkMuted).lineLimit(1).minimumScaleFactor(0.4)
+                Text(tr(counter(tick.date))).relay(.timer, recording ? c.ink : c.inkMuted).lineLimit(1).minimumScaleFactor(0.4)
                     .accessibilityLabel(recording ? "Recording time \(counter(tick.date))" : "Not recording")
             }
             LevelMeter(dictation: capture.dictation, recording: recording)
@@ -274,7 +274,7 @@ private struct LevelMeter: View {
                 }
             }
             .accessibilityHidden(true)
-            if recording && !dictation.partial.isEmpty { Text(dictation.partial).relay(.body, c.inkMuted) }
+            if recording && !dictation.partial.isEmpty { Text(verbatim: dictation.partial).relay(.body, c.inkMuted) }
         }
     }
 }
@@ -314,7 +314,7 @@ struct ReviewScreen: View {
                     }
                     .accessibilityElement(children: .combine)
                     RelayButton(showTranscript ? "Hide transcript" : "Show transcript", kind: .quiet, icon: "text.quote") { showTranscript.toggle() }
-                    if showTranscript { Text(capture.transcript).relay(.bodySmall, c.inkMuted) }
+                    if showTranscript { Text(verbatim: capture.transcript).relay(.bodySmall, c.inkMuted) }
                     if let message = capture.message { Notice(message, tone: .exception) }
                 }
                 .padding(.top, Grid.x3)
@@ -356,7 +356,7 @@ private struct DraftSlip: View {
         } content: {
             if !d.sourceText.isBlank {
                 MonoLabel("You said")
-                Text("“\(d.sourceText)”").relay(.bodySmall, c.inkMuted)
+                Text(verbatim: "“\(d.sourceText)”").relay(.bodySmall, c.inkMuted)
             }
             if editing {
                 FieldsEditor(title: $draft.title, notes: $draft.notes, deadline: $draft.deadline, reminder: $draft.reminder, recurrence: $draft.recurrence)
@@ -369,7 +369,7 @@ private struct DraftSlip: View {
                 }
                 if !d.checklist.isEmpty {
                     FieldRow("List", "\(d.checklist.count) items", origin: .suggested)
-                    ForEach(d.checklist, id: \.self) { Text("☐  " + $0.text).relay(.bodySmall, c.ink) }
+                    ForEach(d.checklist, id: \.self) { Text(verbatim: "☐  " + $0.text).relay(.bodySmall, c.ink) }
                 }
                 if let alert = d.alert { FieldRow("Alert", alertLabel(alert), origin: .stated) }
                 if let due = d.deadline { FieldRow("Due", Format.deadline(due.value, today).capitalizedFirst, origin: due.provenance.origin) }
@@ -454,23 +454,23 @@ struct FieldsEditor: View {
             }
             HStack {
                 MonoLabel("Remind", color: c.ink).frame(maxWidth: .infinity, alignment: .leading)
-                Picker("Remind", selection: preset) {
-                    Text("Usual").tag(ReminderPreset?.none)
-                    ForEach(ReminderPreset.allCases.filter { $0 != .CUSTOM }, id: \.self) { Text($0.rawValue.prettyEnum).tag(ReminderPreset?.some($0)) }
+                Picker(tr("Remind"), selection: preset) {
+                    Text(tr("Usual")).tag(ReminderPreset?.none)
+                    ForEach(ReminderPreset.allCases.filter { $0 != .CUSTOM }, id: \.self) { Text(tr($0.rawValue.prettyEnum)).tag(ReminderPreset?.some($0)) }
                 }
             }
             HStack {
                 MonoLabel("Repeat", color: c.ink).frame(maxWidth: .infinity, alignment: .leading)
-                Picker("Repeat", selection: rep) {
-                    Text("One-off").tag(Repeat())
-                    Text("Every day").tag(Repeat(frequency: .DAILY))
-                    Text("Every week").tag(Repeat(frequency: .WEEKLY))
-                    Text("Every 2 weeks").tag(Repeat(frequency: .WEEKLY, interval: 2))
-                    Text("Every month").tag(Repeat(frequency: .MONTHLY))
-                    Text("Every year").tag(Repeat(frequency: .YEARLY))
+                Picker(tr("Repeat"), selection: rep) {
+                    Text(tr("One-off")).tag(Repeat())
+                    Text(tr("Every day")).tag(Repeat(frequency: .DAILY))
+                    Text(tr("Every week")).tag(Repeat(frequency: .WEEKLY))
+                    Text(tr("Every 2 weeks")).tag(Repeat(frequency: .WEEKLY, interval: 2))
+                    Text(tr("Every month")).tag(Repeat(frequency: .MONTHLY))
+                    Text(tr("Every year")).tag(Repeat(frequency: .YEARLY))
                     // Keeps an unusual rhythm someone dictated selectable instead of silently changing it.
                     if let r = recurrence?.value, ![1, 2].contains(r.interval) || (r.interval == 2 && r.frequency != .WEEKLY) {
-                        Text(Format.recurrence(r).capitalizedFirst).tag(Repeat(frequency: r.frequency, interval: r.interval))
+                        Text(tr(Format.recurrence(r).capitalizedFirst)).tag(Repeat(frequency: r.frequency, interval: r.interval))
                     }
                 }
             }

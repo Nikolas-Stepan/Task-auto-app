@@ -1,5 +1,7 @@
 package app.spillway.ui
 
+import app.spillway.design.raw
+import app.spillway.design.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -88,7 +90,7 @@ fun ReviewScreen(nav: NavController, vm: CaptureViewModel) {
                     outcome?.extraction?.warnings?.forEach { Notice(it, tone = Tone.SIGNAL) }
                     OriginLegend()
                     RelayButton(if (showTranscript) "Hide transcript" else "Show transcript", { showTranscript = !showTranscript }, kind = ButtonKind.QUIET, icon = RelayIcons.Transcript)
-                    if (showTranscript) Text(ui.transcript, style = Relay.type.bodySmall, color = Relay.colors.inkMuted)
+                    if (showTranscript) Text(raw(ui.transcript), style = Relay.type.bodySmall, color = Relay.colors.inkMuted)
                 }
             }
             if (ui.drafts.isEmpty()) item(key = "none") {
@@ -151,7 +153,7 @@ private fun DraftSlip(
     ) {
         if (d.sourceText.isNotBlank()) {
             MonoLabel("You said")
-            Text("“${d.sourceText}”", style = Relay.type.bodySmall, color = Relay.colors.inkMuted)
+            Text(raw("“${d.sourceText}”"), style = Relay.type.bodySmall, color = Relay.colors.inkMuted)
         }
         if (editing) { editor(); return@DispatchSlip }
         SlipTitle(d.title.ifBlank { "Untitled – tap Edit" })
@@ -159,7 +161,7 @@ private fun DraftSlip(
             ?: again?.let { Notice("You finished “$it” in the last day. Filing this makes a new slip.", tone = Tone.DEFERRED, title = "Done earlier") }
         if (d.checklist.isNotEmpty()) {
             FieldRow("List", "${d.checklist.size} items", origin = Origin.SUGGESTED)
-            d.checklist.forEach { Text("☐  " + it.text, style = Relay.type.bodySmall, color = Relay.colors.ink) }
+            d.checklist.forEach { Text(raw("☐  " + it.text), style = Relay.type.bodySmall, color = Relay.colors.ink) }
         }
         d.alert?.let { FieldRow("Alert", alertLabel(it), origin = Origin.STATED) }
         d.deadline?.let { FieldRow("Due", Format.deadline(it.value, today).replaceFirstChar { c -> c.uppercase() }, origin = it.provenance.origin()) }

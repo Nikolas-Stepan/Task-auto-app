@@ -86,6 +86,7 @@ class SpillwayApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        app.spillway.design.I18n.load(this)
         graph = AppGraph(this)
         graph.notifier.createChannels()
         graph.alarms.ensureSweep()

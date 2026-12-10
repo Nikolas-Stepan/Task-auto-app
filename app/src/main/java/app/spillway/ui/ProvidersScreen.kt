@@ -1,5 +1,6 @@
 package app.spillway.ui
 
+import app.spillway.design.tr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -58,7 +59,7 @@ fun ProvidersScreen(nav: NavController) {
     var braveDialog by remember { mutableStateOf(false) }
     var refresh by remember { mutableIntStateOf(0) } // key status lives outside settings
 
-    Scaffold(topBar = { BackBar("AI providers", nav) { TextButton(onClick = { adding = true }) { Text("Add") } } }) { pad ->
+    Scaffold(topBar = { BackBar("AI providers", nav) { TextButton(onClick = { adding = true }) { Text(tr("Add")) } } }) { pad ->
         LazyColumn(Modifier.padding(pad), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
                 Note("Bring your own API key. Usage is billed by that provider to your account. Spillway never switches to another provider or a paid fallback on its own. Keys are encrypted with the Android Keystore and never put in prompts or logs.")
@@ -69,7 +70,7 @@ fun ProvidersScreen(nav: NavController) {
                 val hint = remember(refresh, p.id) { graph.secrets.hint(p.credentialRef) }
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(p.displayName + if (p.id == s.defaultProviderId) " · default" else "", style = MaterialTheme.typography.titleMedium)
+                        Text(tr(p.displayName + if (p.id == s.defaultProviderId) " · default" else ""), style = MaterialTheme.typography.titleMedium)
                         Note("${kindLabel(p.kind)} · model ${p.model}" + (p.baseUrl?.let { " · $it" } ?: ""))
                         Note(p.billingLabel)
                         Note(if (hasKey) "Key saved (…${hint ?: ""})" else "No key saved", attention = !hasKey)
@@ -77,9 +78,9 @@ fun ProvidersScreen(nav: NavController) {
                             graph.settings.update { it.copy(anthropicRefusalFallback = v) }
                         }
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (p.id != s.defaultProviderId) OutlinedButton(onClick = { graph.settings.update { it.copy(defaultProviderId = p.id) } }) { Text("Make default") }
-                            OutlinedButton(onClick = { replacingKey = p }) { Text(if (hasKey) "Replace key" else "Add key") }
-                            OutlinedButton(onClick = { removing = p }) { Text("Remove") }
+                            if (p.id != s.defaultProviderId) OutlinedButton(onClick = { graph.settings.update { it.copy(defaultProviderId = p.id) } }) { Text(tr("Make default")) }
+                            OutlinedButton(onClick = { replacingKey = p }) { Text(tr(if (hasKey) "Replace key" else "Add key")) }
+                            OutlinedButton(onClick = { removing = p }) { Text(tr("Remove")) }
                         }
                     }
                 }
@@ -90,8 +91,8 @@ fun ProvidersScreen(nav: NavController) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Note("Anthropic and OpenAI search with their own tools. For xAI and compatible endpoints, a Brave Search API key lets jobs search the web (billed by Brave). Without one, those jobs can only open pages you or the AI already know.")
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { braveDialog = true }) { Text(if (hasBrave) "Replace Brave key" else "Add Brave key") }
-                        if (hasBrave) TextButton(onClick = { graph.secrets.remove(BRAVE_KEY_REF); refresh++ }) { Text("Remove") }
+                        OutlinedButton(onClick = { braveDialog = true }) { Text(tr(if (hasBrave) "Replace Brave key" else "Add Brave key")) }
+                        if (hasBrave) TextButton(onClick = { graph.secrets.remove(BRAVE_KEY_REF); refresh++ }) { Text(tr("Remove")) }
                     }
                 }
             }
@@ -108,14 +109,14 @@ fun ProvidersScreen(nav: NavController) {
     }
     if (braveDialog) KeyDialog("Brave Search API key", onDismiss = { braveDialog = false }) { k -> graph.secrets.put(BRAVE_KEY_REF, k); braveDialog = false; refresh++ }
     removing?.let { p ->
-        AlertDialog(onDismissRequest = { removing = null }, title = { Text("Remove ${p.displayName}?") },
-            text = { Text("Its key is deleted from this phone. Jobs that use it will stop with an error instead of switching to another provider.") },
+        AlertDialog(onDismissRequest = { removing = null }, title = { Text(tr("Remove ${p.displayName}?")) },
+            text = { Text(tr("Its key is deleted from this phone. Jobs that use it will stop with an error instead of switching to another provider.")) },
             confirmButton = { TextButton(onClick = {
                 graph.secrets.remove(p.credentialRef)
                 graph.settings.update { st -> st.copy(providers = st.providers.filter { it.id != p.id }, defaultProviderId = st.defaultProviderId.takeIf { it != p.id }, disclosureAccepted = st.disclosureAccepted - p.id) }
                 removing = null; refresh++
-            }) { Text("Remove") } },
-            dismissButton = { TextButton(onClick = { removing = null }) { Text("Keep") } })
+            }) { Text(tr("Remove")) } },
+            dismissButton = { TextButton(onClick = { removing = null }) { Text(tr("Keep")) } })
     }
 }
 
@@ -130,7 +131,7 @@ private fun AddProviderDialog(onDismiss: () -> Unit, onAdd: (ProviderConfig, Str
     val urlOk = !needsUrl || baseUrl.trim().startsWith("https://")
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add AI provider") },
+        title = { Text(tr("Add AI provider")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Choice("Provider", kind, ProviderKind.entries, ::kindLabel) { k ->
@@ -138,11 +139,11 @@ private fun AddProviderDialog(onDismiss: () -> Unit, onAdd: (ProviderConfig, Str
                     // Only Anthropic gets a pre-filled model id; for the others, copy the id from the provider's docs.
                     model = if (k == ProviderKind.ANTHROPIC) "claude-opus-5-5" else ""
                 }
-                OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Name (optional)") }, singleLine = true)
-                OutlinedTextField(model, { model = it }, Modifier.fillMaxWidth(), label = { Text("Model id") }, singleLine = true)
+                OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text(tr("Name (optional)")) }, singleLine = true)
+                OutlinedTextField(model, { model = it }, Modifier.fillMaxWidth(), label = { Text(tr("Model id")) }, singleLine = true)
                 if (kind == ProviderKind.OPENAI_COMPATIBLE || kind == ProviderKind.XAI) OutlinedTextField(baseUrl, { baseUrl = it }, Modifier.fillMaxWidth(),
-                    label = { Text(if (needsUrl) "Base URL (https://…/v1)" else "Base URL (blank = https://api.x.ai/v1)") }, singleLine = true, isError = !urlOk)
-                OutlinedTextField(key, { key = it }, Modifier.fillMaxWidth(), label = { Text("API key") }, singleLine = true,
+                    label = { Text(tr(if (needsUrl) "Base URL (https://…/v1)" else "Base URL (blank = https://api.x.ai/v1)")) }, singleLine = true, isError = !urlOk)
+                OutlinedTextField(key, { key = it }, Modifier.fillMaxWidth(), label = { Text(tr("API key")) }, singleLine = true,
                     visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false))
                 Note("Billed per use by the provider. A Claude, ChatGPT or Grok subscription is not used here – only the API key you enter.")
             }
@@ -154,9 +155,9 @@ private fun AddProviderDialog(onDismiss: () -> Unit, onAdd: (ProviderConfig, Str
                     id = id, kind = kind, displayName = name.trim().ifBlank { kindLabel(kind) }, model = model.trim(),
                     baseUrl = baseUrl.trim().trimEnd('/').ifBlank { null }, credentialRef = "provider.$id",
                 ), key.trim())
-            }) { Text("Save") }
+            }) { Text(tr("Save")) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } },
     )
 }
 
@@ -164,12 +165,12 @@ private fun AddProviderDialog(onDismiss: () -> Unit, onAdd: (ProviderConfig, Str
 private fun KeyDialog(title: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
     var key by remember { mutableStateOf("") }
     AlertDialog(
-        onDismissRequest = onDismiss, title = { Text(title) },
+        onDismissRequest = onDismiss, title = { Text(tr(title)) },
         text = {
-            OutlinedTextField(key, { key = it }, Modifier.fillMaxWidth(), label = { Text("Key") }, singleLine = true,
+            OutlinedTextField(key, { key = it }, Modifier.fillMaxWidth(), label = { Text(tr("Key")) }, singleLine = true,
                 visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false))
         },
-        confirmButton = { TextButton(enabled = key.isNotBlank(), onClick = { onSave(key.trim()) }) { Text("Save") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton(enabled = key.isNotBlank(), onClick = { onSave(key.trim()) }) { Text(tr("Save")) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } },
     )
 }

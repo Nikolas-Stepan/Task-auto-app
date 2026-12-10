@@ -1,3 +1,4 @@
+import RelayDesign
 import CommonCrypto
 import CryptoKit
 import EventKit
@@ -124,8 +125,8 @@ final class Routines {
             center.removePendingNotificationRequests(withIdentifiers: [id])
             guard let text else { continue }
             let content = UNMutableNotificationContent()
-            content.title = text.title
-            content.body = text.lines.isEmpty ? text.body : text.lines.prefix(6).joined(separator: "\n")
+            content.title = tr(text.title)
+            content.body = text.lines.isEmpty ? tr(text.body) : text.lines.prefix(6).map { tr($0) }.joined(separator: "\n")
             content.threadIdentifier = "summaries"
             if kind == .BRIEFING { content.sound = .default }
             let delay = max(1, Double(at.epochMilli - now.epochMilli) / 1000)

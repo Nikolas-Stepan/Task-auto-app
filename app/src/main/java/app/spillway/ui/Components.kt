@@ -1,5 +1,6 @@
 package app.spillway.ui
 
+import app.spillway.design.tr
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -55,12 +56,12 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) = SectionHeader(te
 @Composable
 fun Note(text: String, modifier: Modifier = Modifier, color: Color = Relay.colors.inkMuted, attention: Boolean = false) {
     if (!attention) {
-        Text(text, modifier, style = Relay.type.bodySmall, color = color)
+        Text(tr(text), modifier, style = Relay.type.bodySmall, color = color)
     } else {
         Row(modifier, verticalAlignment = Alignment.Top) {
             ToneGlyph(Tone.SIGNAL, Modifier.padding(top = 5.dp), size = 9.dp)
             Spacer(Modifier.width(Grid.x2))
-            Text(text, style = Relay.type.bodySmall, color = Relay.colors.ink)
+            Text(tr(text), style = Relay.type.bodySmall, color = Relay.colors.ink)
         }
     }
 }
@@ -69,7 +70,7 @@ fun Note(text: String, modifier: Modifier = Modifier, color: Color = Relay.color
 fun InfoCard(title: String, body: String, modifier: Modifier = Modifier, action: (@Composable () -> Unit)? = null) {
     DispatchSlip(kind = "Note", modifier = modifier) {
         SlipTitle(title)
-        Text(body, style = Relay.type.bodySmall, color = Relay.colors.inkMuted)
+        Text(tr(body), style = Relay.type.bodySmall, color = Relay.colors.inkMuted)
         if (action != null) action()
     }
 }

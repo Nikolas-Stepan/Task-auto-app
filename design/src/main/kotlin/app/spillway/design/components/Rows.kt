@@ -1,5 +1,6 @@
 package app.spillway.design.components
 
+import app.spillway.design.tr
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -39,8 +40,8 @@ fun SettingRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, style = Relay.type.body, color = Relay.colors.ink)
-            if (detail != null) Text(detail, style = Relay.type.bodySmall, color = Relay.colors.inkMuted)
+            Text(tr(title), style = Relay.type.body, color = Relay.colors.ink)
+            if (detail != null) Text(tr(detail), style = Relay.type.bodySmall, color = Relay.colors.inkMuted)
         }
         if (value != null) { Spacer(Modifier.width(Grid.x3)); MonoText(value, color = Relay.colors.ink, maxLines = 2) }
         if (trailing != null) { Spacer(Modifier.width(Grid.x3)); trailing() }
@@ -59,8 +60,8 @@ fun ToggleRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit, modi
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, style = Relay.type.body, color = c.ink, maxLines = 3, overflow = TextOverflow.Ellipsis)
-            if (detail != null) Text(detail, style = Relay.type.bodySmall, color = c.inkMuted)
+            Text(tr(title), style = Relay.type.body, color = c.ink, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            if (detail != null) Text(tr(detail), style = Relay.type.bodySmall, color = c.inkMuted)
         }
         Spacer(Modifier.width(Grid.x3))
         Switch(

@@ -1,6 +1,7 @@
 package app.spillway.notifications
 
 import app.spillway.data.shownTitle
+import app.spillway.design.tr
 import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
@@ -54,25 +55,25 @@ class Notifier(private val context: Context) {
         const val ID_BRIEFING = 11; const val ID_CARRY = 12; const val ID_WEEKLY = 13; const val ID_BACKUP = 14
 
         fun metaLine(task: Task, occ: Occurrence, dueAt: Instant?, now: Instant, zone: ZoneId): String = buildList {
-            dueAt?.let { add("Due " + Format.whenShort(it, now, zone)) }
-            task.recurrence?.let { add(Format.recurrence(it.value)) }
-            occ.firstReminderAt?.let { if (occ.reminderCount > 1) add("first reminder ${Format.since(it, now)} ago") }
-        }.joinToString(" · ").ifEmpty { "Whenever suits you" }
+            dueAt?.let { add(tr("Due") + " " + tr(Format.whenShort(it, now, zone))) }
+            task.recurrence?.let { add(tr(Format.recurrence(it.value))) }
+            occ.firstReminderAt?.let { if (occ.reminderCount > 1) add(tr("first reminder ${Format.since(it, now)} ago")) }
+        }.joinToString(" · ").ifEmpty { tr("Whenever suits you") }
     }
 
     fun createChannels() {
         nm.createNotificationChannels(listOf(
-            NotificationChannel(CH_REMINDERS, "Redelivery notices", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "Gentle nudges for your tasks"
+            NotificationChannel(CH_REMINDERS, tr("Redelivery notices"), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = tr("Gentle nudges for your tasks")
             },
-            NotificationChannel(CH_REMINDERS_QUIET, "Redelivery notices (silent)", NotificationManager.IMPORTANCE_LOW).apply {
-                description = "Used when several reminders arrive close together, so your phone isn't buzzing constantly"
+            NotificationChannel(CH_REMINDERS_QUIET, tr("Redelivery notices (silent)"), NotificationManager.IMPORTANCE_LOW).apply {
+                description = tr("Used when several reminders arrive close together, so your phone isn't buzzing constantly")
             },
-            NotificationChannel(CH_POPUP, "Redelivery notices – pop-up", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "Drops down over whatever you're doing, with sound, every time"
+            NotificationChannel(CH_POPUP, tr("Redelivery notices – pop-up"), NotificationManager.IMPORTANCE_HIGH).apply {
+                description = tr("Drops down over whatever you're doing, with sound, every time")
             },
-            NotificationChannel(CH_ALARM, "Redelivery notices – alarm", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "Rings like an alarm clock and fills the screen until you answer"
+            NotificationChannel(CH_ALARM, tr("Redelivery notices – alarm"), NotificationManager.IMPORTANCE_HIGH).apply {
+                description = tr("Rings like an alarm clock and fills the screen until you answer")
                 setSound(
                     RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM) ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION),
                     AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build(),
@@ -81,17 +82,17 @@ class Notifier(private val context: Context) {
                 vibrationPattern = longArrayOf(0, 600, 400, 600, 400, 600)
                 lockscreenVisibility = Notification.VISIBILITY_PRIVATE
             },
-            NotificationChannel(CH_SUMMARIES, "Daily and weekly summaries", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "Morning briefing, evening carry-over and the Sunday review"
+            NotificationChannel(CH_SUMMARIES, tr("Daily and weekly summaries"), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = tr("Morning briefing, evening carry-over and the Sunday review")
             },
-            NotificationChannel(CH_SUGGESTIONS, "Suggestions", NotificationManager.IMPORTANCE_LOW).apply {
-                description = "Quiet offers, e.g. to make something you add every week repeat by itself"
+            NotificationChannel(CH_SUGGESTIONS, tr("Suggestions"), NotificationManager.IMPORTANCE_LOW).apply {
+                description = tr("Quiet offers, e.g. to make something you add every week repeat by itself")
             },
-            NotificationChannel(CH_AI_ATTENTION, "Dispatch – needs you", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "Approvals, questions and confirmations for AI jobs"
+            NotificationChannel(CH_AI_ATTENTION, tr("Dispatch – needs you"), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = tr("Approvals, questions and confirmations for AI jobs")
             },
-            NotificationChannel(CH_AI_PROGRESS, "Dispatch – in transit", NotificationManager.IMPORTANCE_LOW),
-            NotificationChannel(CH_DOWNLOADS, "Model downloads", NotificationManager.IMPORTANCE_LOW),
+            NotificationChannel(CH_AI_PROGRESS, tr("Dispatch – in transit"), NotificationManager.IMPORTANCE_LOW),
+            NotificationChannel(CH_DOWNLOADS, tr("Model downloads"), NotificationManager.IMPORTANCE_LOW),
         ))
     }
 
@@ -149,7 +150,7 @@ class Notifier(private val context: Context) {
                 .apply { if (occ.id !in plan.popups) setGroup(GROUP) }
                 .setCategory(Notification.CATEGORY_REMINDER)
                 .setVisibility(Notification.VISIBILITY_PRIVATE)
-                .setPublicVersion(Notification.Builder(context, channel).setSmallIcon(R.drawable.ic_notification).setContentTitle("Redelivery notice").build())
+                .setPublicVersion(Notification.Builder(context, channel).setSmallIcon(R.drawable.ic_notification).setContentTitle(tr("Redelivery notice")).build())
                 // A pop-up re-alerts on every reminder; the others make a sound once at most.
                 .setOnlyAlertOnce(occ.id !in plan.popups)
                 .setAutoCancel(true)
@@ -166,7 +167,7 @@ class Notifier(private val context: Context) {
                 .setSmallIcon(R.drawable.ic_notification)
                 .setColor(context.getColor(R.color.notif_accent))
                 .setContentTitle("${all.size} slip${if (all.size == 1) "" else "s"} on your desk")
-                .setContentText(if (plan.summarised.isEmpty()) "Tap to open the desk" else "+${plan.summarised.size} more on the desk")
+                .setContentText(tr(if (plan.summarised.isEmpty()) "Tap to open the desk" else "+${plan.summarised.size} more on the desk"))
                 .setStyle(style)
                 .setGroup(GROUP).setGroupSummary(true)
                 .setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY)
@@ -188,7 +189,7 @@ class Notifier(private val context: Context) {
     private fun stuck(item: DueItem, channel: String, popup: Boolean) {
         val occ = item.occurrence
         val times = occ.snoozeCount + occ.skipAheadCount
-        val text = "Pushed back $times times. Split it into smaller steps, drop it, or hand it to the AI?"
+        val text = tr("Pushed back $times times. Split it into smaller steps, drop it, or hand it to the AI?")
         val n = Notification.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(context.getColor(R.color.notif_accent))
@@ -197,9 +198,9 @@ class Notifier(private val context: Context) {
             .setContentText(text)
             .setStyle(Notification.BigTextStyle().bigText(text))
             .setContentIntent(openOcc(occ.id, null))
-            .addAction(Notification.Action.Builder(null, "Split it", openOcc(occ.id, "split")).build())
-            .addAction(standardAction(occ, ActionReceiver.DROP, "Drop it"))
-            .addAction(Notification.Action.Builder(null, "Hand to AI", openOcc(occ.id, "delegate")).build())
+            .addAction(Notification.Action.Builder(null, tr("Split it"), openOcc(occ.id, "split")).build())
+            .addAction(standardAction(occ, ActionReceiver.DROP, tr("Drop it")))
+            .addAction(Notification.Action.Builder(null, tr("Hand to AI"), openOcc(occ.id, "delegate")).build())
             .apply { if (!popup) setGroup(GROUP) }
             .setCategory(Notification.CATEGORY_REMINDER)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
@@ -211,15 +212,15 @@ class Notifier(private val context: Context) {
     /** Morning briefing, evening carry-over, Sunday review: one quiet-ish notice each. */
     fun summary(id: Int, d: app.spillway.core.automation.DigestText, silent: Boolean) {
         if (!canPost()) return
-        val style = Notification.InboxStyle().setBigContentTitle(d.title)
-        d.lines.take(6).forEach { style.addLine(it) }
-        if (d.lines.size > 6) style.setSummaryText("+${d.lines.size - 6} more on the desk")
+        val style = Notification.InboxStyle().setBigContentTitle(tr(d.title))
+        d.lines.take(6).forEach { style.addLine(tr(it)) }
+        if (d.lines.size > 6) style.setSummaryText(tr("+${d.lines.size - 6} more on the desk"))
         val n = Notification.Builder(context, CH_SUMMARIES)
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(context.getColor(R.color.notif_accent))
-            .setContentTitle(d.title)
-            .setContentText(d.body)
-            .setStyle(if (d.lines.isEmpty()) Notification.BigTextStyle().bigText(d.body) else style)
+            .setContentTitle(tr(d.title))
+            .setContentText(tr(d.body))
+            .setStyle(if (d.lines.isEmpty()) Notification.BigTextStyle().bigText(tr(d.body)) else style)
             .setContentIntent(openIntent(100 + id) { putExtra(EXTRA_OPEN_QUEUE, true) })
             .setOnlyAlertOnce(silent)
             // The platform Builder has no setSilent; this is what NotificationCompat.setSilent does on API 26+.
@@ -243,9 +244,9 @@ class Notifier(private val context: Context) {
         val n = Notification.Builder(context, CH_SUGGESTIONS)
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(context.getColor(R.color.notif_accent))
-            .setContentTitle("Make “${task.title}” repeat ${s.label}?")
-            .setContentText("You've added it ${s.times} times, about ${s.label}.")
-            .addAction(Notification.Action.Builder(null, "Repeat ${s.label}", make).build())
+            .setContentTitle(tr("Make “${task.title}” repeat ${s.label}?"))
+            .setContentText(tr("You've added it ${s.times} times, about ${s.label}."))
+            .addAction(Notification.Action.Builder(null, tr("Repeat ${s.label}"), make).build())
             .setContentIntent(openIntent(("repo" + task.id).hashCode()) { putExtra(EXTRA_OPEN_QUEUE, true) })
             .setAutoCancel(true)
             .build()
@@ -279,13 +280,13 @@ class Notifier(private val context: Context) {
             .setCategory(Notification.CATEGORY_ALARM)
             .setFullScreenIntent(full, true)
             .setContentIntent(full)
-            .addAction(standardAction(occ, ActionReceiver.DONE, "Done"))
-            .addAction(standardAction(occ, ActionReceiver.LATER, "Later"))
-            .addAction(standardAction(occ, ActionReceiver.NOW, "Start now"))
+            .addAction(standardAction(occ, ActionReceiver.DONE, tr("Done")))
+            .addAction(standardAction(occ, ActionReceiver.LATER, tr("Later")))
+            .addAction(standardAction(occ, ActionReceiver.NOW, tr("Start now")))
             .setDeleteIntent(actionIntent(occ.id, occ.version, ActionReceiver.SILENCE))
             .setTimeoutAfter(ringFor.toMillis())
             .setVisibility(Notification.VISIBILITY_PRIVATE)
-            .setPublicVersion(Notification.Builder(context, CH_ALARM).setSmallIcon(R.drawable.ic_notification).setContentTitle("Redelivery notice").build())
+            .setPublicVersion(Notification.Builder(context, CH_ALARM).setSmallIcon(R.drawable.ic_notification).setContentTitle(tr("Redelivery notice")).build())
             .setOngoing(true)
             .build()
         n.flags = n.flags or Notification.FLAG_INSISTENT
@@ -337,8 +338,8 @@ class Notifier(private val context: Context) {
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(context.getColor(R.color.notif_accent_dispatch))
             .setSubText(refNumber('J', job.id))
-            .setContentTitle(title).setContentText(text)
-            .setStyle(Notification.BigTextStyle().bigText(text))
+            .setContentTitle(tr(title)).setContentText(tr(text))
+            .setStyle(Notification.BigTextStyle().bigText(tr(text)))
             .setContentIntent(openIntent(tag.hashCode()) { putExtra(EXTRA_OPEN_JOB, job.id) })
             .setOngoing(job.state == JobState.WORKING)
             .setOnlyAlertOnce(true)

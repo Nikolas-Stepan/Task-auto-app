@@ -1,5 +1,6 @@
 package app.spillway.design.components
 
+import app.spillway.design.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -80,7 +81,7 @@ fun RelayButton(
             Icon(icon, null, Modifier.size(18.dp), tint = fg)
             Spacer(Modifier.width(Grid.x2))
         }
-        Text(text, style = Relay.type.label, color = fg, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(tr(text), style = Relay.type.label, color = fg, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 

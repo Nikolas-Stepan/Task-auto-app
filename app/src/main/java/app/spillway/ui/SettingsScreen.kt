@@ -1,5 +1,6 @@
 package app.spillway.ui
 
+import app.spillway.design.tr
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -87,14 +88,14 @@ fun SettingsScreen(nav: NavController) {
         Column(Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             // ---------------------------------------------------------------- reminders
             SectionTitle("Reminders")
-            Text("Waking hours", style = MaterialTheme.typography.labelLarge)
+            Text(tr("Waking hours"), style = MaterialTheme.typography.labelLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(onClick = { pickStart = true }) { Text("From " + s.reminders.wakingHours.start.format(timeFmt)) }
-                OutlinedButton(onClick = { pickEnd = true }) { Text("Until " + s.reminders.wakingHours.end.format(timeFmt)) }
+                OutlinedButton(onClick = { pickStart = true }) { Text(tr("From " + s.reminders.wakingHours.start.format(timeFmt))) }
+                OutlinedButton(onClick = { pickEnd = true }) { Text(tr("Until " + s.reminders.wakingHours.end.format(timeFmt))) }
             }
             Note("Reminders due during quiet hours wait until the window opens. Tasks with a specific time still respect this unless you switch it off on the task.")
 
-            Text("Skip ahead goes to…", style = MaterialTheme.typography.labelLarge)
+            Text(tr("Skip ahead goes to…"), style = MaterialTheme.typography.labelLarge)
             val sk = s.reminders.skipAhead
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Choice("Short intervals", sk.subDaily, skipOptions, ::skipLabel) { t -> updateReminders { it.copy(reminders = it.reminders.copy(skipAhead = sk.copy(subDaily = t))) } }
@@ -102,7 +103,7 @@ fun SettingsScreen(nav: NavController) {
                 Choice("Weekly+", sk.weeklyOrLonger, skipOptions, ::skipLabel) { t -> updateReminders { it.copy(reminders = it.reminders.copy(skipAhead = sk.copy(weeklyOrLonger = t))) } }
             }
 
-            Text("Default reminder frequency", style = MaterialTheme.typography.labelLarge)
+            Text(tr("Default reminder frequency"), style = MaterialTheme.typography.labelLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Choice("Due today", s.reminders.dueTodayPreset, presets, { Format.interval(it.defaultInterval) }) { p -> updateReminders { it.copy(reminders = it.reminders.copy(dueTodayPreset = p)) } }
                 Choice("Has a date", s.reminders.datedPreset, presets, { Format.interval(it.defaultInterval) }) { p -> updateReminders { it.copy(reminders = it.reminders.copy(datedPreset = p)) } }
@@ -112,7 +113,7 @@ fun SettingsScreen(nav: NavController) {
                 }
             }
 
-            Text("How reminders get your attention", style = MaterialTheme.typography.labelLarge)
+            Text(tr("How reminders get your attention"), style = MaterialTheme.typography.labelLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Choice("Ordinary tasks", s.reminders.alertStyle, AlertStyle.entries, ::alertLabel) { a -> updateReminders { it.copy(reminders = it.reminders.copy(alertStyle = a)) } }
                 Choice("Urgent tasks", s.reminders.urgentAlertStyle, AlertStyle.entries, ::alertLabel) { a -> updateReminders { it.copy(reminders = it.reminders.copy(urgentAlertStyle = a)) } }
@@ -165,13 +166,13 @@ fun SettingsScreen(nav: NavController) {
                     uiScope.launch {
                         backupNote = runCatching { "Saved " + graph.backups.backupNow() }.getOrElse { "Backup failed: " + (it.message ?: "unknown error") }
                     }
-                }) { Text("Back up now") }
-                OutlinedButton(onClick = { showCode = !showCode }) { Text(if (showCode) "Hide recovery code" else "Show recovery code") }
-                OutlinedButton(onClick = { restorePicker.launch(arrayOf("*/*")) }) { Text("Restore…") }
+                }) { Text(tr("Back up now")) }
+                OutlinedButton(onClick = { showCode = !showCode }) { Text(tr(if (showCode) "Hide recovery code" else "Show recovery code")) }
+                OutlinedButton(onClick = { restorePicker.launch(arrayOf("*/*")) }) { Text(tr("Restore…")) }
             }
             if (backupNote.isNotEmpty()) Note(backupNote)
             if (showCode) {
-                Text(graph.backups.recoveryCode(), style = MaterialTheme.typography.titleMedium)
+                Text(tr(graph.backups.recoveryCode()), style = MaterialTheme.typography.titleMedium)
                 Note("Write this down somewhere safe. Backups can only be opened with it – on a new phone, or after reinstalling. Nobody, including us, can recover it.", attention = true)
             }
 
@@ -204,23 +205,23 @@ fun SettingsScreen(nav: NavController) {
 
             // ---------------------------------------------------------------- on-device AI
             SectionTitle("On-device AI")
-            TextButton(onClick = { nav.navigate("models") }) { Text("Models – download, verify, delete") }
+            TextButton(onClick = { nav.navigate("models") }) { Text(tr("Models – download, verify, delete")) }
             ToggleRow("Use the on-device language model to split tasks", s.useLocalLlm) { v -> graph.settings.update { it.copy(useLocalLlm = v) } }
             Note("Off, or not installed: the basic rule-based parser is used, and the review screen says so.")
             ToggleRow("Suggest categories and reminder frequency", s.useDecisionModel) { v -> graph.settings.update { it.copy(useDecisionModel = v) } }
             ToggleRow("Use Android's on-device speech recogniser when Whisper isn't installed", s.allowSystemRecognizer) { v -> graph.settings.update { it.copy(allowSystemRecognizer = v) } }
             var lang by remember { mutableStateOf(s.speechLanguage.orEmpty()) }
             OutlinedTextField(lang, { lang = it; graph.settings.update { st -> st.copy(speechLanguage = it.trim().ifBlank { null }) } }, Modifier.fillMaxWidth(),
-                label = { Text("Speech language (e.g. en, hu – blank = detect)") }, singleLine = true)
+                label = { Text(tr("Speech language (e.g. en, hu – blank = detect)")) }, singleLine = true)
             var vocab by remember { mutableStateOf(s.vocabularyHint.orEmpty()) }
             OutlinedTextField(vocab, { vocab = it; graph.settings.update { st -> st.copy(vocabularyHint = it.ifBlank { null }) } }, Modifier.fillMaxWidth(),
-                label = { Text("Names and words to listen for (helps spelling)") })
+                label = { Text(tr("Names and words to listen for (helps spelling)")) })
 
             // ---------------------------------------------------------------- AI jobs
             SectionTitle("AI jobs")
-            TextButton(onClick = { nav.navigate("providers") }) { Text("AI providers and keys") }
-            TextButton(onClick = { nav.navigate("policies") }) { Text("AI permissions – what it may do without asking") }
-            TextButton(onClick = { nav.navigate(Dest.DISPATCH) }) { Text("All AI jobs (Dispatch)") }
+            TextButton(onClick = { nav.navigate("providers") }) { Text(tr("AI providers and keys")) }
+            TextButton(onClick = { nav.navigate("policies") }) { Text(tr("AI permissions – what it may do without asking")) }
+            TextButton(onClick = { nav.navigate(Dest.DISPATCH) }) { Text(tr("All AI jobs (Dispatch)")) }
             ToggleRow("Allow sending SMS directly (otherwise messages open in your app for you to send)", s.smsSendingEnabled) { v ->
                 if (v && context.checkSelfPermission(Manifest.permission.SEND_SMS) != PackageManager.PERMISSION_GRANTED) smsPermission.launch(Manifest.permission.SEND_SMS)
                 else graph.settings.update { it.copy(smsSendingEnabled = v) }
@@ -234,7 +235,7 @@ fun SettingsScreen(nav: NavController) {
             ToggleRow("High contrast", s.highContrast) { v -> graph.settings.update { it.copy(highContrast = v) } }
             ToggleRow("Reduce motion (also follows the system's animation setting)", s.reduceMotion) { v -> graph.settings.update { it.copy(reduceMotion = v) } }
             Note("Animations follow the system “Remove animations” setting.")
-            Text("Spillway – everything runs on this phone. No account, no server.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 24.dp))
+            Text(tr("Spillway – everything runs on this phone. No account, no server."), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 24.dp))
         }
     }
 
@@ -243,11 +244,11 @@ fun SettingsScreen(nav: NavController) {
         var busy by remember(uri) { mutableStateOf(false) }
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { if (!busy) restoreUri = null },
-            title = { Text("Restore this backup?") },
+            title = { Text(tr("Restore this backup?")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Slips in the backup are added back; anything with the same id is replaced. Nothing here is deleted.")
-                    OutlinedTextField(code, { code = it }, label = { Text("Recovery code") }, singleLine = true)
+                    Text(tr("Slips in the backup are added back; anything with the same id is replaced. Nothing here is deleted."))
+                    OutlinedTextField(code, { code = it }, label = { Text(tr("Recovery code")) }, singleLine = true)
                 }
             },
             confirmButton = {
@@ -258,9 +259,9 @@ fun SettingsScreen(nav: NavController) {
                         graph.tick()
                         restoreUri = null
                     }
-                }) { Text(if (busy) "Restoring…" else "Restore") }
+                }) { Text(tr(if (busy) "Restoring…" else "Restore")) }
             },
-            dismissButton = { TextButton(enabled = !busy, onClick = { restoreUri = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(enabled = !busy, onClick = { restoreUri = null }) { Text(tr("Cancel")) } },
         )
     }
     if (pickStart) PickTime(s.reminders.wakingHours.start, onDismiss = { pickStart = false }, onPicked = { t -> setWaking(graph, t, null) })
@@ -290,10 +291,10 @@ private fun setWaking(graph: app.spillway.AppGraph, start: LocalTime?, end: Loca
 private fun StatusRow(title: String, ok: Boolean, detail: String, onFix: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onFix).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(tr(title), style = MaterialTheme.typography.bodyLarge)
             Note(detail, attention = !ok)
         }
-        if (!ok) TextButton(onClick = onFix) { Text("Fix") }
+        if (!ok) TextButton(onClick = onFix) { Text(tr("Fix")) }
     }
 }
 
@@ -323,10 +324,10 @@ private fun PreferencesEditor() {
             dietary = dietary.trim().ifBlank { null }, travelRadiusKm = radius.trim().toIntOrNull(),
         ))
     }
-    Text("About you (only read by AI jobs that need it)", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
-    OutlinedTextField(city, { city = it; save() }, Modifier.fillMaxWidth(), label = { Text("Home city") }, singleLine = true)
-    OutlinedTextField(budget, { budget = it; save() }, Modifier.fillMaxWidth(), label = { Text("Typical budget for outings") }, singleLine = true)
-    OutlinedTextField(interests, { interests = it; save() }, Modifier.fillMaxWidth(), label = { Text("Interests (comma separated)") })
-    OutlinedTextField(dietary, { dietary = it; save() }, Modifier.fillMaxWidth(), label = { Text("Dietary needs") }, singleLine = true)
-    OutlinedTextField(radius, { radius = it.filter(Char::isDigit); save() }, Modifier.fillMaxWidth(), label = { Text("How far you'll travel (km)") }, singleLine = true)
+    Text(tr("About you (only read by AI jobs that need it)"), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
+    OutlinedTextField(city, { city = it; save() }, Modifier.fillMaxWidth(), label = { Text(tr("Home city")) }, singleLine = true)
+    OutlinedTextField(budget, { budget = it; save() }, Modifier.fillMaxWidth(), label = { Text(tr("Typical budget for outings")) }, singleLine = true)
+    OutlinedTextField(interests, { interests = it; save() }, Modifier.fillMaxWidth(), label = { Text(tr("Interests (comma separated)")) })
+    OutlinedTextField(dietary, { dietary = it; save() }, Modifier.fillMaxWidth(), label = { Text(tr("Dietary needs")) }, singleLine = true)
+    OutlinedTextField(radius, { radius = it.filter(Char::isDigit); save() }, Modifier.fillMaxWidth(), label = { Text(tr("How far you'll travel (km)")) }, singleLine = true)
 }
