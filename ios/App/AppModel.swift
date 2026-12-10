@@ -1,0 +1,178 @@
+import Foundation
+import RelayDesign
+import SpillwayCore
+import SwiftUI
+
+enum Tab: Hashable { case desk, schedule, dispatch, archive }
+
+enum Route: Hashable {
+    case capture
+    case review
+    case occurrence(String)
+    case settings
+}
+
+/// A stamp shown on a slip for a moment after an action.
+struct SlipStamp: Equatable {
+    var text: String
+    var tone: Tone
+}
+
+/// A short message above the bottom bar, with Undo when the action can be taken back.
+struct Toast: Identifiable {
+    let id = UUID()
+    var message: String
+    var undo: (() -> Void)?
+}
+
+/// The app's object graph and the state every screen reads.
+@MainActor
+final class AppModel: ObservableObject {
+    let settingsStore: SettingsStore
+    let tasks: TaskRepository
+
+    @Published var settings: AppSettings
+    @Published var items: [TaskItem] = []
+    @Published var captures: [CaptureRecord] = []
+    @Published var now = Instant.now()
+    @Published var tab = Tab.desk
+    @Published var path: [Route] = []
+    @Published var toast: Toast?
+    /// Stamps currently shown, by occurrence id.
+    @Published var stamps: [String: SlipStamp] = [:]
+    /// Slips that have left their list but stay on screen until their stamp has been seen.
+    @Published var ghosts: [String: TaskItem] = [:]
+    /// Something went wrong reading or writing the database; shown once at the top of the Desk.
+    @Published var storageProblem: String?
+
+    var zone: ZoneId { .systemDefault }
+
+    init() {
+        let uiTest = ProcessInfo.processInfo.arguments.contains("-uitest")
+        let kv: KeyValueStore = uiTest ? InMemoryKeyValueStore() : UserDefaultsStore(suite: "group.app.spillway")
+        settingsStore = SettingsStore(kv)
+        settings = settingsStore.current
+        let store: TaskStore
+        do {
+            store = SQLiteTaskStore(try RowStore(path: uiTest ? NSTemporaryDirectory() + UUID().uuidString + ".db" : Self.databasePath()))
+        } catch {
+            // Keeps the app usable for this session; the Desk says nothing will be kept.
+            store = InMemoryTaskStore()
+            storageProblem = "Spillway couldn't open its storage, so slips from this session won't be kept. \(error)"
+        }
+        tasks = TaskRepository(store, settingsStore)
+        Format.uses24h = !(DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: .current) ?? "").contains("a")
+        settingsStore.onChange = { [weak self] s in Task { @MainActor in self?.apply(s) } }
+        tasks.onChanged = { [weak self] in Task { @MainActor in self?.refresh() } }
+        apply(settings)
+        refresh()
+    }
+
+    /// The App Group container, so the widget and share extension see the same slips.
+    private static func databasePath() -> String {
+        let fm = FileManager.default
+        let dir = fm.containerURL(forSecurityApplicationGroupIdentifier: "group.app.spillway")
+            ?? fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir.appendingPathComponent("spillway.db").path
+    }
+
+    private func apply(_ s: AppSettings) {
+        settings = s
+        RelayHaptics.enabled = s.haptics
+    }
+
+    func update(_ change: (inout AppSettings) -> Void) { settingsStore.update(change) }
+
+    func refresh() {
+        now = Instant.now()
+        do {
+            items = try tasks.items()
+            captures = try tasks.captures()
+        } catch { storageProblem = "Spillway couldn't read its storage. \(error)" }
+    }
+
+    func open(_ route: Route) { path.append(route) }
+    func goPrimary(_ tab: Tab) { path.removeAll(); self.tab = tab }
+
+    // MARK: slip actions – the result is visible before the list rearranges, and every action offers Undo.
+
+    private var hold: Double { settings.reduceMotion ? 0.7 : 1.1 }
+
+    func done(_ item: TaskItem) { perform(item, .done, stamp: { _ in SlipStamp(text: "Done", tone: .completion) }) }
+    func start(_ item: TaskItem) { perform(item, .start, stamp: { _ in nil }) }
+    func later(_ item: TaskItem) { perform(item, .later, stamp: redeliver) }
+    func skipAhead(_ item: TaskItem, _ target: SkipTarget? = nil) { perform(item, .skipAhead(target), stamp: redeliver) }
+    func remindAt(_ item: TaskItem, _ at: Instant) { perform(item, .overrideNext(at), stamp: redeliver) }
+    func remove(_ item: TaskItem) { perform(item, .cancel, stamp: { _ in nil }) }
+
+    private func redeliver(_ r: ActResult) -> SlipStamp? {
+        SlipStamp(text: r.occurrence.nextReminderAt.map { "Redeliver " + Format.whenShort($0, Instant.now(), zone) } ?? "Deferred", tone: .deferred)
+    }
+
+    private func perform(_ item: TaskItem, _ action: TaskAction, stamp: (ActResult) -> SlipStamp?) {
+        let id = item.occurrence.id
+        guard let result = try? tasks.act(id, action) else {
+            RelayHaptics.reject()
+            toast = Toast(message: "That slip changed meanwhile – nothing was done.")
+            refresh()
+            return
+        }
+        RelayHaptics.confirm()
+        if let s = stamp(result) {
+            ghosts[id] = item; stamps[id] = s // the slip as it was, so the stamp lands where it sat
+            Task { [weak self, hold] in
+                try? await Task.sleep(nanoseconds: UInt64(hold * 1_000_000_000))
+                self?.clear(id)
+            }
+        }
+        refresh()
+        show(result.message, undo: result.undo.map { u in { [weak self] in
+            self?.clear(id)
+            _ = try? self?.tasks.act(id, .undo(u))
+            self?.refresh()
+        } })
+    }
+
+    private func clear(_ id: String) { stamps[id] = nil; ghosts[id] = nil }
+
+    func show(_ message: String, undo: (() -> Void)? = nil) {
+        let t = Toast(message: message, undo: undo)
+        toast = t
+        Task { [weak self] in
+            try? await Task.sleep(nanoseconds: (undo == nil ? 3 : 6) * 1_000_000_000)
+            if self?.toast?.id == t.id { self?.toast = nil }
+        }
+    }
+
+    /// Live slips plus the ones that just left `belongs`' list, so they stay in place while their stamp shows.
+    func withGhosts(_ belongs: (TaskItem) -> Bool) -> [TaskItem] {
+        let live = items.filter { ghosts[$0.occurrence.id] == nil && belongs($0) }
+        return live + ghosts.values
+    }
+}
+
+extension Provenance {
+    var origin: Origin {
+        switch self {
+        case .USER_STATED: return .stated
+        case .USER_EDITED: return .setByYou
+        case .AI_SUGGESTED: return .suggested
+        case .DEFAULT: return .default
+        }
+    }
+}
+
+extension String {
+    /// "EVERY_30_MIN" → "Every 30 min"
+    var prettyEnum: String { lowercased().replacingOccurrences(of: "_", with: " ").capitalizedFirst }
+    var capitalizedFirst: String { prefix(1).uppercased() + dropFirst() }
+}
+
+func alertLabel(_ a: AlertStyle) -> String {
+    switch a {
+    case .STANDARD: return "Notification"
+    case .POPUP: return "Pop-up"
+    case .ALARM: return "Alarm"
+    }
+}

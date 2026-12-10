@@ -1,0 +1,321 @@
+import RelayDesign
+import SpillwayCore
+import SwiftUI
+
+// MARK: Shell
+
+/// The four primary destinations carry the bottom bar; everything else is a pushed screen.
+struct Shell: View {
+    @EnvironmentObject private var model: AppModel
+    @Environment(\.relayColors) private var c
+
+    var body: some View {
+        NavigationStack(path: $model.path) {
+            Group {
+                switch model.tab {
+                case .desk: DeskScreen()
+                case .schedule: ScheduleScreen()
+                case .dispatch: DispatchScreen()
+                case .archive: ArchiveScreen()
+                }
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) { VStack(spacing: 0) { ToastBar(); NavBar() } }
+            .background(c.paper.ignoresSafeArea())
+            .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(for: Route.self) { route in
+                Group {
+                    switch route {
+                    case .capture: CaptureScreen()
+                    case .review: ReviewScreen()
+                    case .occurrence(let id): TaskDetailScreen(occurrenceId: id)
+                    case .settings: SettingsScreen()
+                    }
+                }
+                .safeAreaInset(edge: .bottom, spacing: 0) { ToastBar() }
+                .background(c.paper.ignoresSafeArea())
+                .toolbar(.hidden, for: .navigationBar)
+            }
+        }
+        .tint(c.ink)
+    }
+}
+
+/// Sits above the bottom bar instead of floating over the slips, so it never covers a button.
+struct ToastBar: View {
+    @EnvironmentObject private var model: AppModel
+    @Environment(\.relayColors) private var c
+
+    var body: some View {
+        if let toast = model.toast {
+            HStack(spacing: Grid.x3) {
+                Text(toast.message).relay(.bodySmall, c.paper).frame(maxWidth: .infinity, alignment: .leading)
+                if let undo = toast.undo {
+                    Button("Undo") { undo(); model.toast = nil }
+                        .buttonStyle(.plain).relay(.label, c.paper).underline()
+                        .frame(minWidth: Grid.touch, minHeight: Grid.touch)
+                }
+            }
+            .padding(.horizontal, Grid.x4).padding(.vertical, Grid.x1)
+            .frame(minHeight: Grid.touch)
+            .background(c.ink)
+            .accessibilityElement(children: .contain)
+        }
+    }
+}
+
+private struct NavBar: View {
+    @EnvironmentObject private var model: AppModel
+    @Environment(\.relayColors) private var c
+
+    private func item(_ tab: Tab, _ name: String, _ icon: String, badge: Int = 0) -> some View {
+        let on = model.tab == tab
+        return Button { model.goPrimary(tab) } label: {
+            VStack(spacing: 3) {
+                ZStack(alignment: .topTrailing) {
+                    Image(systemName: icon).font(.system(size: 20, weight: on ? .semibold : .regular))
+                    if badge > 0 {
+                        Text("\(badge)").font(.system(size: 11, weight: .bold)).foregroundStyle(c.onSignal)
+                            .padding(.horizontal, 4).background(c.signal, in: Capsule()).offset(x: 12, y: -6)
+                    }
+                }
+                Text(name.uppercased()).relay(.monoLabel).lineLimit(1).minimumScaleFactor(0.7)
+            }
+            .foregroundStyle(on ? c.ink : c.inkMuted)
+            .frame(maxWidth: .infinity, minHeight: 56)
+            .overlay(alignment: .top) { Rectangle().fill(on ? c.ink : .clear).frame(height: 2) }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(badge > 0 ? "\(name), \(badge) waiting" : name)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    var body: some View {
+        let waiting = model.items.filter(\.occurrence.isRedelivered).count
+        VStack(spacing: 0) {
+            Hairline(c.edge)
+            HStack(spacing: 0) {
+                item(.desk, "Desk", "tray.full", badge: waiting)
+                item(.schedule, "Schedule", "calendar")
+                Button { model.open(.capture) } label: {
+                    Image(systemName: "mic.fill").font(.system(size: 22, weight: .semibold)).foregroundStyle(c.onSignal)
+                        .frame(width: 64, height: 48)
+                        .background(c.signal, in: RoundedRectangle(cornerRadius: Radii.control))
+                        .overlay { RoundedRectangle(cornerRadius: Radii.control).strokeBorder(c.ink, lineWidth: 1) }
+                }
+                .buttonStyle(.plain).padding(.horizontal, Grid.x2)
+                .accessibilityLabel("Capture").accessibilityHint("Say or type what is on your mind")
+                item(.dispatch, "Dispatch", "paperplane")
+                item(.archive, "Archive", "archivebox")
+            }
+            .padding(.horizontal, Grid.x1)
+        }
+        .background(c.paperRaised.ignoresSafeArea(edges: .bottom))
+        // The bar keeps its shape at the largest text sizes; every destination also has a VoiceOver name.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+    }
+}
+
+// MARK: Desk
+
+/// Where a slip sits on the Desk. Each occurrence is in at most one section.
+private enum DeskSection: String, CaseIterable {
+    case redelivered = "Redelivered", inHand = "In hand", today = "Today"
+
+    static func of(_ i: TaskItem) -> DeskSection? {
+        let o = i.occurrence
+        if o.status == .IN_PROGRESS { return .inHand }
+        if o.isRedelivered { return .redelivered }
+        if i.view == .TODAY && o.assignee == .USER { return .today }
+        return nil
+    }
+}
+
+/// Desk: today's work. Redelivered slips (reminders that have fired and are waiting), work in hand, and the rest
+/// of today. Finished slips leave the desk with a stamp.
+struct DeskScreen: View {
+    @EnvironmentObject private var model: AppModel
+
+    private func sorted(_ section: DeskSection, _ list: [TaskItem]) -> [TaskItem] {
+        switch section {
+        case .redelivered: return list.sorted { ($0.occurrence.lastRemindedAt ?? .max) < ($1.occurrence.lastRemindedAt ?? .max) }
+        case .inHand: return list.sorted { ($0.occurrence.startedAt ?? .max) < ($1.occurrence.startedAt ?? .max) }
+        case .today:
+            return list.sorted {
+                ($0.dueAt ?? .max, $0.occurrence.nextReminderAt ?? .max) < ($1.dueAt ?? .max, $1.occurrence.nextReminderAt ?? .max)
+            }
+        }
+    }
+
+    var body: some View {
+        // A ghost keeps the section it had when its action ran, so the stamp lands where the slip was.
+        let shown = model.withGhosts { DeskSection.of($0) != nil }
+        let bySection = Dictionary(grouping: shown) { DeskSection.of($0) ?? .today }
+        let later = model.items.filter { DeskSection.of($0) == nil && ($0.view == .UPCOMING || $0.view == .RECURRING) }.count
+        let inHand = bySection[.inHand]?.count ?? 0
+        let today = model.now.atZone(model.zone).date
+        SlipPage {
+            DestinationHeader(title: "Desk", status: "\(Format.date(today)) · \(shown.count - inHand) open · \(inHand) in hand") {
+                RelayIconButton("gearshape", "Settings") { model.open(.settings) }
+            }
+            if let problem = model.storageProblem { Notice(problem, tone: .exception, title: "Storage") }
+            if shown.isEmpty {
+                if later > 0 {
+                    EmptyState("Nothing due today", (later == 1 ? "1 slip is" : "\(later) slips are")
+                        + " filed for later. Slips come to the desk on the day they're due or when their reminder arrives.") {
+                        RelayButton("Open Schedule", kind: .secondary, icon: "calendar") { model.goPrimary(.schedule) }
+                    }
+                } else {
+                    EmptyState("Nothing on the desk", "When something is on your mind, press the yellow key and say or type it. Slips appear here when they're due today.") {
+                        RelayButton("Capture", kind: .signal, icon: "mic.fill") { model.open(.capture) }
+                    }
+                }
+            }
+            ForEach(DeskSection.allCases, id: \.self) { section in
+                let list = sorted(section, bySection[section] ?? [])
+                if !list.isEmpty {
+                    SectionHeader(section.rawValue, count: list.count)
+                    ForEach(list) { TaskSlip(item: $0, actions: true) }
+                }
+            }
+        }
+        .animation(RelayMotion.spec(RelayMotion.slide, reduced: model.settings.reduceMotion), value: shown.map(\.id))
+    }
+}
+
+// MARK: Schedule
+
+/// Schedule sections. Each slip is in exactly one.
+private enum Lane: String {
+    case upcoming = "Upcoming", deferred = "Deferred", standing = "Standing orders"
+
+    static func of(_ i: TaskItem) -> Lane? {
+        let o = i.occurrence
+        guard o.status == .OPEN, o.assignee == .USER, i.view == .UPCOMING || i.view == .RECURRING else { return nil }
+        if o.snoozeCount + o.skipAheadCount > 0 || o.nextReminderIsOverride { return .deferred }
+        return i.task.recurrence != nil ? .standing : .upcoming
+    }
+}
+
+/// Schedule: what comes after today. Upcoming slips grouped by day, deferred dispatches (moved by you) and
+/// standing orders (recurring tasks).
+struct ScheduleScreen: View {
+    @EnvironmentObject private var model: AppModel
+
+    private func key(_ i: TaskItem) -> Instant { i.dueAt ?? i.occurrence.nextReminderAt ?? .max }
+    /// A deadline without a time is due at the END of its day (next midnight): step back so it is listed on its own day.
+    private func day(_ i: TaskItem) -> LocalDate? { (i.dueAt?.minusSeconds(1) ?? i.occurrence.nextReminderAt)?.atZone(model.zone).date }
+
+    var body: some View {
+        let byLane = Dictionary(grouping: model.items.filter { Lane.of($0) != nil }) { Lane.of($0)! }
+        let order: (TaskItem, TaskItem) -> Bool = { (key($0), $0.task.title) < (key($1), $1.task.title) }
+        let upcoming = (byLane[.upcoming] ?? []).sorted(by: order)
+        let days = Dictionary(grouping: upcoming, by: day)
+        SlipPage {
+            DestinationHeader("Schedule", "\(upcoming.count) upcoming · \(byLane[.deferred]?.count ?? 0) deferred · \(byLane[.standing]?.count ?? 0) standing")
+            if byLane.isEmpty {
+                EmptyState("Nothing scheduled ahead", "Slips with a later deadline or reminder, deferred slips and repeating tasks appear here.", icon: "calendar")
+            }
+            if !upcoming.isEmpty {
+                SectionHeader(Lane.upcoming.rawValue, count: upcoming.count)
+                ForEach(days.keys.sorted { ($0 ?? .init(epochDay: .max)) < ($1 ?? .init(epochDay: .max)) }, id: \.self) { d in
+                    MonoLabel(d.map(Format.date) ?? "No date")
+                    ForEach(days[d] ?? []) { TaskSlip(item: $0, compact: true) }
+                }
+            }
+            ForEach([Lane.deferred, .standing], id: \.self) { lane in
+                let list = (byLane[lane] ?? []).sorted(by: order)
+                if !list.isEmpty {
+                    SectionHeader(lane.rawValue, count: list.count)
+                    ForEach(list) { TaskSlip(item: $0, compact: lane != .standing) }
+                }
+            }
+        }
+    }
+}
+
+// MARK: Archive
+
+private enum Drawer: String, CaseIterable { case filed = "Filed", receipts = "Receipts", transcripts = "Transcripts" }
+
+/// Archive: completed slips, receipts for forwarded work and the original transcripts.
+struct ArchiveScreen: View {
+    @EnvironmentObject private var model: AppModel
+    @Environment(\.relayColors) private var c
+    @State private var drawer = Drawer.filed
+    @State private var expanded = Set<String>()
+
+    private func stamp(_ at: Instant) -> String {
+        let z = at.atZone(model.zone)
+        return "\(Format.date(z.date)) · \(Format.time(z.time))"
+    }
+
+    var body: some View {
+        let filed = model.items.filter { $0.occurrence.status == .DONE }
+            .sorted { ($0.occurrence.completedAt ?? .epoch) > ($1.occurrence.completedAt ?? .epoch) }
+        SlipPage {
+            DestinationHeader("Archive", "\(filed.count) filed · \(model.captures.count) transcripts")
+            // A row of mutually exclusive drawers with full-height targets.
+            HStack(spacing: 0) {
+                ForEach(Drawer.allCases, id: \.self) { d in
+                    Button { drawer = d } label: {
+                        MonoLabel(d.rawValue, color: d == drawer ? c.paper : c.ink)
+                            .frame(maxWidth: .infinity, minHeight: Grid.touch).background(d == drawer ? c.ink : .clear).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain).accessibilityAddTraits(d == drawer ? .isSelected : [])
+                }
+            }
+            .overlay { RoundedRectangle(cornerRadius: Radii.control).strokeBorder(c.edge, lineWidth: 1) }
+            switch drawer {
+            case .filed:
+                if filed.isEmpty {
+                    EmptyState("Nothing filed yet", "Slips you mark done are filed here, with when they were done and who did them.", icon: "archivebox")
+                } else {
+                    ForEach(filed) { i in
+                        DispatchSlip(i.occurrence.assignee == .AI ? "Filed · forwarded" : "Filed", ref: i.ref, tone: .completion,
+                                     onTap: { model.open(.occurrence(i.occurrence.id)) }) { StatusTag("Done", .completion) } content: {
+                            SlipTitle(i.task.title, lines: 2)
+                            if let at = i.occurrence.completedAt { FieldRow("Done", stamp(at)) }
+                            FieldRow("Done by", i.occurrence.assignee == .AI ? "Forwarded – see Receipts" : "You")
+                        }
+                    }
+                    MonoText("Showing the last 14 days. Older history stays on each task.")
+                }
+            case .receipts:
+                EmptyState("No receipts", "When forwarded work comes back, its receipt is kept here with the evidence for what was done.", icon: "doc.text")
+            case .transcripts:
+                if model.captures.isEmpty {
+                    EmptyState("No transcripts", "What you dictate is kept here word for word, next to the slips it became.", icon: "text.quote")
+                }
+                ForEach(model.captures) { cap in
+                    let open = expanded.contains(cap.id)
+                    DispatchSlip("Incoming dispatch", ref: refNumber("C", cap.id), tapLabel: open ? "Collapses the transcript" : "Shows the full transcript",
+                                 onTap: { expanded.formSymmetricDifference([cap.id]) }) {
+                        MonoText(stamp(cap.createdAt) + " · " + (cap.sttEngine ?? "typed"))
+                        Text(cap.editedTranscript ?? cap.transcript).relay(.body, c.ink).lineLimit(open ? nil : 3).multilineTextAlignment(.leading)
+                        if open {
+                            if let edited = cap.editedTranscript, edited != cap.transcript {
+                                MonoLabel("As heard")
+                                Text(cap.transcript).relay(.bodySmall, c.inkMuted).multilineTextAlignment(.leading)
+                            }
+                            FieldRow("Read by", cap.extractor)
+                            if let n = try? model.tasks.taskCountFor(captureId: cap.id) { FieldRow("Became", n == 1 ? "1 slip" : "\(n) slips") }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// MARK: Dispatch
+
+/// Dispatch: work forwarded to an AI provider.
+struct DispatchScreen: View {
+    var body: some View {
+        SlipPage {
+            DestinationHeader("Dispatch", "0 in transit")
+            EmptyState("Nothing forwarded", "Slips you hand to an AI provider are tracked here, with every step and anything that needs your say-so.", icon: "paperplane")
+        }
+    }
+}

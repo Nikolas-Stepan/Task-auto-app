@@ -1,0 +1,205 @@
+import RelayDesign
+import SpillwayCore
+import SwiftUI
+
+extension String {
+    var isBlank: Bool { allSatisfy(\.isWhitespace) }
+    var trimmed: String { trimmingCharacters(in: .whitespacesAndNewlines) }
+}
+
+private func eventLabel(_ e: TaskEvent) -> String {
+    switch e.type {
+    case .CREATED: return "Created"
+    case .REMINDED: return "Notice delivered"
+    case .SNOOZED: return "Deferred (Later)"
+    case .SKIPPED_AHEAD: return "Deferred (Skip ahead)"
+    case .OVERRIDE_SET: return "Next reminder set by you"
+    case .STARTED: return "Started"
+    case .COMPLETED: return "Done"
+    case .REOPENED: return "Reopened"
+    case .MISSED: return "Passed without being done"
+    case .CANCELLED: return "Removed"
+    case .UNDONE: return "Undone"
+    case .EDITED: return "Edited"
+    case .REMINDER_INTERVAL_CHANGED: return "Reminder frequency changed"
+    case .DEFERRED_BY_QUIET_HOURS: return "Held until waking hours"
+    default: return e.type.rawValue.prettyEnum
+    }
+}
+
+/// One slip in full: its fields, every action as a button, its list, what was said and its delivery record.
+struct TaskDetailScreen: View {
+    let occurrenceId: String
+    @EnvironmentObject private var model: AppModel
+    @Environment(\.relayColors) private var c
+    @Environment(\.dismiss) private var dismiss
+    @State private var editing: SlipTask?
+    @State private var confirmRemove = false
+    @State private var picking = false
+    @State private var remindAt = Date()
+
+    /// Live from the lists when it is there; otherwise straight from storage (older, removed or archived slips).
+    private var item: TaskItem? {
+        model.items.first { $0.occurrence.id == occurrenceId } ?? (try? model.tasks.item(occurrenceId: occurrenceId))
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            BackBar("Dispatch slip")
+            if let item {
+                SlipPage { content(item) }
+            } else {
+                SlipPage { EmptyState("This slip no longer exists.", "It may have been removed on another screen.").padding(.top, Grid.x4) }
+            }
+        }
+        .confirmationDialog("Remove this slip?", isPresented: $confirmRemove, titleVisibility: .visible) {
+            Button("Remove", role: .destructive) { if let item { model.remove(item); dismiss() } }
+            Button("Keep", role: .cancel) {}
+        } message: { Text("Notices stop and it leaves your lists. Its record is kept.") }
+        .sheet(isPresented: $picking) {
+            VStack(alignment: .leading, spacing: Grid.x4) {
+                Text("Remind me at…").relay(.title, c.ink).accessibilityAddTraits(.isHeader)
+                DatePicker("Remind me at", selection: $remindAt, in: Date()...).datePickerStyle(.graphical).labelsHidden()
+                SlipActions {
+                    RelayButton("Set reminder", icon: "bell") { picking = false; if let item { model.remindAt(item, Instant(date: remindAt)) } }
+                    RelayButton("Cancel", kind: .quiet) { picking = false }
+                }
+            }
+            .padding(Grid.gutter).tint(c.ink).presentationDetents([.large])
+        }
+    }
+
+    @ViewBuilder private func content(_ item: TaskItem) -> some View {
+        let o = item.occurrence, t = item.task
+        let mine = o.assignee == .USER, open = o.status == .OPEN && mine, inHand = o.status == .IN_PROGRESS
+        let pushedBack = o.snoozeCount + o.skipAheadCount
+        DispatchSlip(t.recurrence != nil ? "Standing order" : "Dispatch slip", ref: item.ref, tone: item.isForwarded ? .delegation : nil) {
+            TaskStatusTag(item: item)
+        } content: {
+            if let draft = editing {
+                let bind = Binding(get: { editing ?? draft }, set: { editing = $0 })
+                FieldsEditor(title: bind.title, notes: bind.notes, deadline: bind.deadline,
+                             reminder: Binding(get: { bind.wrappedValue.reminder }, set: { if let r = $0 { bind.wrappedValue.reminder = r } }),
+                             recurrence: bind.recurrence)
+                SlipActions {
+                    RelayButton("Save changes", icon: "checkmark") {
+                        if var changed = editing, !changed.title.isBlank {
+                            changed.title = changed.title.trimmed
+                            if changed.recurrence != nil { changed.recurrenceUnspecified = false }
+                            do { try model.tasks.updateTask(changed); model.show("Saved") } catch { model.show("Couldn't save. \(error)") }
+                            model.refresh()
+                        }
+                        editing = nil
+                    }
+                    RelayButton("Discard", kind: .quiet) { editing = nil }
+                }
+            } else {
+                SlipTitle(t.title, lines: 8)
+                if let notes = t.notes, !notes.isBlank { Text(notes).relay(.bodySmall, c.inkMuted) }
+                TaskSlipFields(item: item, now: model.now, zone: model.zone)
+                if let stamp = model.stamps[o.id] { ConfirmationStamp(stamp.text, tone: stamp.tone).frame(maxWidth: .infinity, alignment: .trailing) }
+            }
+        }
+        .padding(.top, Grid.x3)
+
+        if t.followUpOf != nil { MonoText("A check-back on an earlier slip you marked done.") }
+
+        if !t.checklist.isEmpty {
+            SectionHeader("List · \(t.checklist.filter(\.done).count) of \(t.checklist.count)")
+            ForEach(Array(t.checklist.enumerated()), id: \.offset) { i, check in
+                Button {
+                    if let r = try? model.tasks.toggleCheck(t.id, i) { model.show(r.message); RelayHaptics.tick() }
+                    model.refresh()
+                } label: {
+                    HStack(spacing: Grid.x3) {
+                        Image(systemName: check.done ? "checkmark.square.fill" : "square").font(.system(size: 22)).foregroundStyle(check.done ? c.completion : c.ink)
+                        Text(check.text).relay(.body, check.done ? c.inkMuted : c.ink).strikethrough(check.done).multilineTextAlignment(.leading)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: Grid.touch, alignment: .leading).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(check.text).accessibilityValue(check.done ? "ticked" : "not ticked").accessibilityAddTraits(.isButton)
+            }
+        }
+
+        if (open || inHand) && editing == nil && model.stamps[o.id] == nil {
+            if pushedBack >= 3 {
+                Notice("Pushed back \(pushedBack) times. Smaller steps are easier to start – or let it go.", tone: .deferred, title: "Stuck?")
+            }
+            SlipActions {
+                RelayButton("Done", kind: .confirm, icon: "checkmark") { model.done(item) }
+                if open { RelayButton("Start now", kind: .secondary, icon: "play") { model.start(item) } }
+                RelayButton(inHand ? "Not now" : "Later", kind: .secondary, icon: "clock.arrow.circlepath") { model.later(item) }
+                RelayButton("Skip ahead", kind: .secondary, icon: "forward") { model.skipAhead(item) }
+                RelayButton("Remind me at…", kind: .secondary, icon: "bell") {
+                    remindAt = (o.nextReminderAt ?? model.now.plus(.ofHours(1))).date
+                    picking = true
+                }
+                RelayButton("Edit", kind: .secondary, icon: "pencil") { editing = t }
+                RelayButton("Remove slip", kind: .destructive, icon: "trash") { confirmRemove = true }
+            }
+            MonoText("Later and Skip ahead move only the next notice. The deadline changes only if you edit it.")
+        }
+
+        if let id = t.captureId, let cap = try? model.tasks.capture(id) {
+            SectionHeader("What you said")
+            Text(cap.editedTranscript ?? cap.transcript).relay(.bodySmall, c.inkMuted).textSelection(.enabled)
+        }
+
+        SectionHeader("Delivery record")
+        MonoLabel("Notices \(o.reminderCount) · Later \(o.snoozeCount) · Skip ahead \(o.skipAheadCount)")
+        let events = (try? model.tasks.history(t.id)) ?? []
+        if events.isEmpty { MonoText("Nothing yet.") }
+        ForEach(events) { e in
+            VStack(alignment: .leading, spacing: 2) {
+                MonoText(Format.whenShort(e.at, model.now, model.zone).capitalizedFirst)
+                Text(eventLabel(e) + (e.detail.map { " – \($0)" } ?? "")).relay(.bodySmall, c.ink)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+        }
+    }
+}
+
+// MARK: Settings
+
+struct SettingsScreen: View {
+    @EnvironmentObject private var model: AppModel
+    @Environment(\.relayColors) private var c
+
+    private func toggle(_ title: String, _ detail: String? = nil, _ key: WritableKeyPath<AppSettings, Bool>) -> some View {
+        ToggleRow(title, isOn: Binding(get: { model.settings[keyPath: key] }, set: { v in model.update { $0[keyPath: key] = v } }), detail: detail)
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            BackBar("Settings")
+            SlipPage {
+                SectionHeader("Appearance")
+                HStack {
+                    Text("Theme").relay(.body, c.ink).frame(maxWidth: .infinity, alignment: .leading)
+                    Picker("Theme", selection: Binding(get: { model.settings.theme }, set: { v in model.update { $0.theme = v } })) {
+                        Text("Match the iPhone").tag(ThemeMode.SYSTEM)
+                        Text("Light").tag(ThemeMode.LIGHT)
+                        Text("Dark").tag(ThemeMode.DARK)
+                    }
+                }
+                .frame(minHeight: Grid.touch)
+                Hairline()
+                toggle("High contrast", "Stronger text and lines.", \.highContrast)
+                toggle("Reduce motion", "Stamps and slips appear without movement.", \.reduceMotion)
+                toggle("Haptics", "A tap when a slip is filed or stamped.", \.haptics)
+
+                SectionHeader("Automations")
+                toggle("Merge duplicates", "Saying something that is already on the desk updates that slip.", \.automation.mergeDuplicates)
+                toggle("Group shopping", "Plain “buy …” items become one list you can tick off.", \.automation.groupShopping)
+                toggle("Spot repeats", "Offer to make a slip repeat when you keep adding it.", \.automation.spotRepeats)
+                toggle("Follow-ups", "After “ask Peter for …” is done, check back in a few days.", \.automation.followUps)
+
+                SectionHeader("About")
+                MonoText("Spillway \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") · slips and audio stay on this iPhone.")
+            }
+            .tint(c.ink)
+        }
+    }
+}
