@@ -196,7 +196,7 @@ final class AppModel: ObservableObject {
         let t = Toast(message: message, undo: undo)
         toast = t
         Task { [weak self] in
-            try? await Task.sleep(nanoseconds: (undo == nil ? 3 : 6) * 1_000_000_000)
+            try? await Task.sleep(nanoseconds: (undo == nil ? 3 : 10) * 1_000_000_000)
             if self?.toast?.id == t.id { self?.toast = nil }
         }
     }

@@ -62,14 +62,19 @@ struct ToastBar: View {
             HStack(spacing: Grid.x3) {
                 Text(toast.message).relay(.bodySmall, c.paper).frame(maxWidth: .infinity, alignment: .leading)
                 if let undo = toast.undo {
-                    Button("Undo") { undo(); model.toast = nil }
-                        .buttonStyle(.plain).relay(.label, c.paper).underline()
-                        .frame(minWidth: Grid.touch, minHeight: Grid.touch)
+                    // The whole pill is the target: as bare text the taps of five testers landed on the slip underneath.
+                    Button { undo(); model.toast = nil } label: {
+                        Text("Undo").relay(.label, c.ink).padding(.horizontal, Grid.x4)
+                            .frame(minWidth: 88, minHeight: Grid.touch)
+                            .background(c.paper, in: Capsule()).contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
                 }
             }
-            .padding(.horizontal, Grid.x4).padding(.vertical, Grid.x1)
+            .padding(.leading, Grid.x4).padding(.trailing, Grid.x2).padding(.vertical, Grid.x2)
             .frame(minHeight: Grid.touch)
             .background(c.ink, in: RoundedRectangle(cornerRadius: Radii.control, style: .continuous))
+            .contentShape(Rectangle()).onTapGesture {} // a near miss must not open the slip behind the toast
             .shadow(color: .black.opacity(0.22), radius: 12, x: 0, y: 5)
             .padding(.horizontal, Grid.x4).padding(.bottom, Grid.x2)
             .frame(maxWidth: 720)

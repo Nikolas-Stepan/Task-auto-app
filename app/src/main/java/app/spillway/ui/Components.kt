@@ -3,6 +3,7 @@ package app.spillway.ui
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.SnackbarHost
@@ -80,7 +81,8 @@ fun BackBar(title: String, nav: NavController, ref: String? = null, actions: @Co
 /** Undo bar: ink slip with paper text and a signal-coloured action. */
 @Composable
 fun RelaySnackbarHost(state: SnackbarHostState, modifier: Modifier = Modifier) {
-    SnackbarHost(state, modifier) { data ->
+    // Clear of the gesture bar / tablet taskbar, where a tap on Undo hit the dock instead.
+    SnackbarHost(state, modifier.navigationBarsPadding()) { data ->
         Snackbar(
             data, Modifier.padding(Grid.x3), shape = Radii.control,
             containerColor = Relay.colors.ink, contentColor = Relay.colors.paper,

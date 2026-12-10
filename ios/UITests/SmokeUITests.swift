@@ -87,6 +87,16 @@ final class SmokeUITests: XCTestCase {
         shot("05-desk-filed")
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'dentist'")).firstMatch.waitForExistence(timeout: 5), "the filed slip is on the Desk")
 
+        // Done, then Undo, puts the slip back (five testers in round 2 could not undo).
+        let done = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Done'"))
+        XCTAssertTrue(done.firstMatch.waitForExistence(timeout: 5))
+        let before = done.count
+        done.firstMatch.tap()
+        tap("Undo")
+        sleep(5)
+        shot("05b-undone")
+        XCTAssertEqual(done.count, before, "Undo brought the slip back")
+
         app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'dentist'")).firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Delivery record"].waitForExistence(timeout: 10) || app.staticTexts["DELIVERY RECORD"].waitForExistence(timeout: 2))
         shot("06-slip-detail")

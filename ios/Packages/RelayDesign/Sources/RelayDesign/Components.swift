@@ -640,6 +640,8 @@ public struct ToggleRow: View {
             // The switch thumb is always white, so the dark palette's cream ink would hide it.
             .tint(c.isDark ? c.edge : c.ink)
             .padding(.vertical, Grid.x2).frame(minHeight: Grid.touch + Grid.x2)
+            // The whole row flips the switch: in tall rows the switch itself is a small target far from its label.
+            .contentShape(Rectangle()).onTapGesture { isOn.toggle() }
             Hairline()
         }
     }

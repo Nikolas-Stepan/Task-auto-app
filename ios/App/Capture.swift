@@ -327,6 +327,7 @@ struct ReviewScreen: View {
                     .disabled(count == 0 || capture.phase == .saved)
             }
             .padding(.horizontal, Grid.gutter).padding(.vertical, Grid.x2)
+            .background(c.paper)
         }
     }
 }
