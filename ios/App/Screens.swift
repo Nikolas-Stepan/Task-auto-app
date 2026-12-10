@@ -59,27 +59,26 @@ struct ToastBar: View {
 
     var body: some View {
         if let toast = model.toast {
-            HStack(spacing: Grid.x3) {
-                Text(toast.message).relay(.bodySmall, c.paper).frame(maxWidth: .infinity, alignment: .leading)
-                if let undo = toast.undo {
-                    // The whole pill is the target: as bare text the taps of five testers landed on the slip underneath.
-                    Button { undo(); model.toast = nil } label: {
+            // With an Undo, the whole bar is the button: a near miss used to open the slip behind it.
+            Button { toast.undo?(); if toast.undo != nil { model.toast = nil } } label: {
+                HStack(spacing: Grid.x3) {
+                    Text(toast.message).relay(.bodySmall, c.paper).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                    if toast.undo != nil {
                         Text("Undo").relay(.label, c.ink).padding(.horizontal, Grid.x4)
-                            .frame(minWidth: 88, minHeight: Grid.touch)
-                            .background(c.paper, in: Capsule()).contentShape(Capsule())
+                            .frame(minWidth: 88, minHeight: Grid.touch).background(c.paper, in: Capsule())
                     }
-                    .buttonStyle(.plain)
                 }
+                .padding(.leading, Grid.x4).padding(.trailing, Grid.x2).padding(.vertical, Grid.x2)
+                .frame(minHeight: Grid.touch)
+                .background(c.ink, in: RoundedRectangle(cornerRadius: Radii.control, style: .continuous))
+                .contentShape(Rectangle())
             }
-            .padding(.leading, Grid.x4).padding(.trailing, Grid.x2).padding(.vertical, Grid.x2)
-            .frame(minHeight: Grid.touch)
-            .background(c.ink, in: RoundedRectangle(cornerRadius: Radii.control, style: .continuous))
-            .contentShape(Rectangle()).onTapGesture {} // a near miss must not open the slip behind the toast
+            .buttonStyle(.plain)
+            .accessibilityLabel(toast.undo == nil ? toast.message : "Undo. " + toast.message)
             .shadow(color: .black.opacity(0.22), radius: 12, x: 0, y: 5)
             .padding(.horizontal, Grid.x4).padding(.bottom, Grid.x2)
             .frame(maxWidth: 720)
             .transition(.move(edge: .bottom).combined(with: .opacity))
-            .accessibilityElement(children: .contain)
         }
     }
 }
@@ -214,7 +213,7 @@ struct DeskScreen: View {
         let inHand = live.filter { DeskSection.of($0) == .inHand }.count
         let today = model.now.atZone(model.zone).date
         SlipPage {
-            DestinationHeader(title: "Desk", status: "\(Format.date(today)) · \(live.count - inHand) open · \(inHand) in hand") {
+            DestinationHeader(title: "Desk", status: "\(Format.date(today)) · " + (live.isEmpty && later > 0 ? "\(later) coming up" : "\(live.count - inHand) open · \(inHand) in hand")) {
                 RelayIconButton("gearshape", "Settings") { model.open(.settings) }
             }
             let doneToday = model.items.filter { $0.occurrence.status == .DONE && $0.occurrence.completedAt.map { $0.atZone(model.zone).date == today } == true }.count
@@ -259,6 +258,12 @@ struct DeskScreen: View {
                     SectionHeader(section.rawValue, count: list.count)
                     ForEach(list) { TaskSlip(item: $0, actions: true) }
                 }
+            }
+            // The next few stay in sight under today's slips, so deferring one never seems to hide the rest.
+            let next = upNext.filter { item in !shown.contains { $0.id == item.id } }.prefix(3)
+            if !shown.isEmpty, !next.isEmpty {
+                SectionHeader("Coming up", count: later)
+                ForEach(Array(next)) { TaskSlip(item: $0, actions: true) }
             }
         }
         .animation(RelayMotion.spec(RelayMotion.slide, reduced: model.settings.reduceMotion), value: shown.map(\.id))

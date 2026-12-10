@@ -1,6 +1,7 @@
 package app.spillway.design.components
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
@@ -47,6 +48,7 @@ fun ConfirmationStamp(text: String, modifier: Modifier = Modifier, tone: Tone = 
         modifier
             .semantics { contentDescription = text; liveRegion = LiveRegionMode.Polite }
             .graphicsLayer { scaleX = scale.value; scaleY = scale.value; this.alpha = alpha.value * 0.94f; rotationZ = -6f }
+            .background(Relay.colors.paperRaised, Radii.tag)
             .border(2.dp, color, Radii.tag)
             .padding(3.dp)
             .drawBehind { drawRect(color, style = Stroke(1.dp.toPx())) }

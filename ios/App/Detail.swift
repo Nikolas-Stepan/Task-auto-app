@@ -173,6 +173,7 @@ struct SettingsScreen: View {
     @Environment(\.relayColors) private var c
 
     @State private var showCode = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     /// A time-of-day setting as the Date a DatePicker wants.
     private func time(_ key: WritableKeyPath<AppSettings, LocalTime>) -> Binding<Date> {
@@ -192,10 +193,11 @@ struct SettingsScreen: View {
             BackBar("Settings")
             SlipPage {
                 SectionHeader("Appearance")
-                HStack {
+                // Side by side the picker was squeezed to one letter per line at the largest text sizes.
+                (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())) {
                     Text("Theme").relay(.body, c.ink).frame(maxWidth: .infinity, alignment: .leading)
                     Picker("Theme", selection: Binding(get: { model.settings.theme }, set: { v in model.update { $0.theme = v } })) {
-                        Text("Match the iPhone").tag(ThemeMode.SYSTEM)
+                        Text("Match the device").tag(ThemeMode.SYSTEM)
                         Text("Light").tag(ThemeMode.LIGHT)
                         Text("Dark").tag(ThemeMode.DARK)
                     }

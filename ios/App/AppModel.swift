@@ -183,7 +183,7 @@ final class AppModel: ObservableObject {
             }
         }
         refresh()
-        show(result.message, undo: result.undo.map { u in { [weak self] in
+        show("\(item.task.title) – \(result.message)", undo: result.undo.map { u in { [weak self] in
             self?.clear(id)
             _ = try? self?.tasks.act(id, .undo(u))
             self?.refresh()

@@ -13,7 +13,11 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -153,7 +157,11 @@ class MainActivity : ComponentActivity() {
                 )
             },
         ) { pad ->
-            NavHost(nav, startDestination = Dest.DESK, modifier = Modifier.padding(pad).consumeWindowInsets(pad)) {
+            NavHost(nav, startDestination = Dest.DESK, 
+                // One readable column on tablets instead of slips stretched across the whole screen.
+                modifier = Modifier.padding(pad).consumeWindowInsets(pad).fillMaxWidth()
+                    .wrapContentWidth(androidx.compose.ui.Alignment.CenterHorizontally).widthIn(max = 720.dp),
+            ) {
                 composable(Dest.DESK) { DeskScreen(nav) }
                 composable(Dest.SCHEDULE) { ScheduleScreen(nav) }
                 composable(Dest.DISPATCH) { DispatchScreen(nav) }

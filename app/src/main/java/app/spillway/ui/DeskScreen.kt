@@ -89,7 +89,7 @@ fun DeskScreen(nav: NavController) {
             item(key = "header") {
                 DestinationHeader(
                     "Desk",
-                    LocalDate.now(zone).format(DateTimeFormatter.ofPattern("EEE d MMM", app.spillway.data.Format.locale)).uppercase() + " · $openCount OPEN · $inHand IN HAND",
+                    LocalDate.now(zone).format(DateTimeFormatter.ofPattern("EEE d MMM", app.spillway.data.Format.locale)).uppercase() + if (shown.isEmpty() && later > 0) " · $later COMING UP" else " · $openCount OPEN · $inHand IN HAND",
                 ) { RelayIconButton(RelayIcons.Settings, "Settings", { nav.navigate("settings") }) }
             }
             if (needsYou > 0) item(key = "needs-you") {
@@ -119,6 +119,11 @@ fun DeskScreen(nav: NavController) {
                     }
                 }
                 slipSection(section.title, list, now, zone, actions, nav) { delegating = it }
+            }
+            // The next few stay in sight under today's slips, so deferring one never seems to hide the rest.
+            if (shown.isNotEmpty()) {
+                val onDesk = shown.map { it.occurrence.id }.toSet()
+                slipSection("Coming up", upNext.filter { it.occurrence.id !in onDesk }.take(3), now, zone, actions, nav) { delegating = it }
             }
         }
         RelaySnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))

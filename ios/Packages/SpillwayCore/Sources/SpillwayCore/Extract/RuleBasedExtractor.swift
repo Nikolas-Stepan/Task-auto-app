@@ -34,7 +34,7 @@ public struct RuleBasedExtractor: TaskExtractor {
                     ? Clarification(field: "merchant", question: "Which shop or website should this be bought from?")
                     : Clarification(field: "merchant", question: "Which exact shop do you mean by \(described.map { "\"\($0)\"" }.joined(separator: " and "))?"))
             }
-            if amount == nil { clarifications.append(Clarification(field: "amount", question: "What budget or amount?")) }
+            if amount == nil && (info.namedMerchant == nil || info.isGift) { clarifications.append(Clarification(field: "amount", question: "What budget or amount?")) }
             if info.isGift && info.recipient == nil { clarifications.append(Clarification(field: "recipient", question: "Who is it for?")) }
         }
         let (cleanTitle, notes) = TitleMaker.make(segment, temporal.spans, temporal.recurrence != nil)

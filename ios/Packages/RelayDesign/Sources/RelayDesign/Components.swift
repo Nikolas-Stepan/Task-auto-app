@@ -344,7 +344,7 @@ public struct OriginMark: View {
     public var body: some View {
         let shape = RoundedRectangle(cornerRadius: Radii.tag)
         MonoLabel(origin.label, color: origin == .setByYou ? c.paper : origin == .default ? c.inkMuted : c.ink)
-            .padding(.horizontal, 5).padding(.vertical, 2)
+            .fixedSize().padding(.horizontal, 5).padding(.vertical, 2)
             .background(origin == .setByYou ? c.ink : .clear, in: shape)
             .overlay {
                 if origin == .stated { shape.strokeBorder(c.ink, lineWidth: 1) }
@@ -377,7 +377,8 @@ public struct FieldRow: View {
         if typeSize.stacksFields {
             // At large text sizes the label sits above the value so neither is truncated.
             VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: Grid.x2) { MonoLabel(label, lines: 2); if let origin { OriginMark(origin) } }
+                MonoLabel(label, lines: 2)
+                if let origin { OriginMark(origin) }
                 HStack(spacing: Grid.x2) { bar; Text(value).relay(.body, valueColor ?? c.ink).fixedSize(horizontal: false, vertical: true) }
             }
         } else {

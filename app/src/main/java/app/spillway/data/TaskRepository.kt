@@ -228,6 +228,7 @@ class TaskRepository(
         val (msg, completeOcc) = mutex.withLock {
             val t = dao.task(taskId)?.let(::task) ?: return null
             if (index !in t.checklist.indices) return null
+            if (t.checklist.all { it.done } && dao.occurrencesFor(taskId).none { !occ(it).status.isTerminal }) return "This list is finished" to null
             val list = t.checklist.mapIndexed { i, c -> if (i == index) c.copy(done = !c.done) else c }
             dao.upsertTask(entity(t.copy(checklist = list)))
             val last = if (list.all { it.done }) dao.occurrencesFor(taskId).map(::occ).firstOrNull { !it.status.isTerminal } else null

@@ -292,6 +292,7 @@ public final class TaskRepository {
     public func toggleCheck(_ taskId: String, _ index: Int) throws -> (message: String, completed: ActResult?)? {
         let step: (String, Occurrence?)? = try write(notify: { $0 != nil }) {
             guard var t = try store.task(taskId), t.checklist.indices.contains(index) else { return nil }
+            if t.checklist.allSatisfy(\.done), try !store.occurrencesFor(taskId).contains(where: { !$0.status.isTerminal }) { return ("This list is finished", nil) }
             t.checklist[index].done.toggle()
             try store.upsertTask(t)
             let last = t.checklist.allSatisfy(\.done) ? try store.occurrencesFor(taskId).first { !$0.status.isTerminal } : nil

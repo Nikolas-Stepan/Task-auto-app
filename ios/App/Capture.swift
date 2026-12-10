@@ -204,6 +204,13 @@ struct CaptureScreen: View {
                                 .padding(Grid.x4).background(c.paperRaised, in: RoundedRectangle(cornerRadius: Radii.control, style: .continuous))
                                 .overlay { RoundedRectangle(cornerRadius: Radii.control, style: .continuous).strokeBorder(focused ? c.ink : c.rule, lineWidth: focused ? 2 : 1) }
                                 .accessibilityLabel("Transcript")
+                                // Also on the keyboard: on an iPad its shortcut bar can sit over the button below.
+                                .toolbar {
+                                    ToolbarItemGroup(placement: .keyboard) {
+                                        Spacer()
+                                        Button("Make slips") { focused = false; Task { await capture.extract(model) } }.disabled(!hasText)
+                                    }
+                                }
                         }
                         if let engine = capture.sttEngine {
                             MonoText("Heard with \(engine). Correct anything it got wrong – the original is kept in Archive.")
@@ -287,6 +294,8 @@ struct ReviewScreen: View {
         // Open slips a new item would be added to instead of becoming a duplicate.
         let open = model.settings.automation.mergeDuplicates
             ? Array(Dictionary(model.items.filter { !$0.occurrence.status.isTerminal }.map { ($0.task.id, $0.task) }, uniquingKeysWith: { a, _ in a }).values) : []
+        // Finished in the last day: said again, it becomes a new slip, and the review says so.
+        let finished = model.items.filter { $0.occurrence.completedAt.map { $0 > model.now.minus(.ofHours(24)) } ?? false }.map(\.task)
         VStack(spacing: 0) {
             BackBar("Sort the slips")
             SlipPage {
@@ -317,7 +326,7 @@ struct ReviewScreen: View {
                     let binding = Binding<DraftTask>(get: { capture.drafts.first { $0.localId == id } ?? d },
                                              set: { new in if let i = capture.drafts.firstIndex(where: { $0.localId == id }) { capture.drafts[i] = new } })
                     DraftSlip(draft: binding, n: (capture.drafts.firstIndex { $0.localId == d.localId } ?? 0) + 1, of: capture.drafts.count,
-                              joins: Merging.targetFor(d, open)?.title)
+                              joins: Merging.targetFor(d, open)?.title, again: Merging.targetFor(d, finished)?.title)
                 }
             }
             Hairline()
@@ -334,7 +343,7 @@ struct ReviewScreen: View {
 
 private struct DraftSlip: View {
     @Binding var draft: DraftTask
-    let n: Int, of: Int, joins: String?
+    let n: Int, of: Int, joins: String?, again: String?
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var capture: CaptureModel
     @Environment(\.relayColors) private var c
@@ -355,6 +364,8 @@ private struct DraftSlip: View {
                 SlipTitle(d.title.isBlank ? "Untitled – press Edit" : d.title)
                 if let joins {
                     Notice("You already have “\(joins)”. Filing adds this to it instead of making a second slip.", tone: .deferred, title: "Already on your desk")
+                } else if let again {
+                    Notice("You finished “\(again)” in the last day. Filing this makes a new slip.", tone: .deferred, title: "Done earlier")
                 }
                 if !d.checklist.isEmpty {
                     FieldRow("List", "\(d.checklist.count) items", origin: .suggested)

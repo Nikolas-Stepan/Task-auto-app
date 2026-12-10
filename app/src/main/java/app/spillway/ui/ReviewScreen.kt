@@ -68,6 +68,11 @@ fun ReviewScreen(nav: NavController, vm: CaptureViewModel) {
         value = if (!graph.settings.current.automation.mergeDuplicates) emptyList() else graph.tasks.snapshot()
             .filter { !it.occurrence.status.isTerminal && !it.task.archived }.map { it.task }.distinctBy { it.id }
     }
+    // Finished in the last day: said again, it becomes a new slip, and the review says so.
+    val finished by produceState(emptyList<app.spillway.core.model.Task>()) {
+        val since = java.time.Instant.now().minusSeconds(86_400)
+        value = graph.tasks.snapshot().filter { it.occurrence.completedAt?.isAfter(since) == true }.map { it.task }.distinctBy { it.id }
+    }
 
     Column(Modifier.fillMaxSize()) {
         BackBar("Sort the slips", nav)
@@ -93,6 +98,7 @@ fun ReviewScreen(nav: NavController, vm: CaptureViewModel) {
                 DraftSlip(
                     d, i + 1, ui.drafts.size, editing[d.localId] == true, zone, Modifier.animateItem(),
                     joins = remember(d, open) { Merging.targetFor(d, open)?.title },
+                    again = remember(d, finished) { Merging.targetFor(d, finished)?.title },
                     onToggleEdit = { editing[d.localId] = editing[d.localId] != true },
                     onRemove = { vm.removeDraft(d.localId) },
                 ) {
@@ -128,6 +134,7 @@ private fun OriginLegend() {
 private fun DraftSlip(
     d: DraftTask, n: Int, of: Int, editing: Boolean, zone: ZoneId, modifier: Modifier,
     joins: String? = null,
+    again: String? = null,
     onToggleEdit: () -> Unit, onRemove: () -> Unit, editor: @Composable () -> Unit,
 ) {
     val today = LocalDate.now(zone)
@@ -149,6 +156,7 @@ private fun DraftSlip(
         if (editing) { editor(); return@DispatchSlip }
         SlipTitle(d.title.ifBlank { "Untitled – tap Edit" })
         joins?.let { Notice("You already have “$it”. Filing adds this to it instead of making a second slip.", tone = Tone.DEFERRED, title = "Already on your desk") }
+            ?: again?.let { Notice("You finished “$it” in the last day. Filing this makes a new slip.", tone = Tone.DEFERRED, title = "Done earlier") }
         if (d.checklist.isNotEmpty()) {
             FieldRow("List", "${d.checklist.size} items", origin = Origin.SUGGESTED)
             d.checklist.forEach { Text("☐  " + it.text, style = Relay.type.bodySmall, color = Relay.colors.ink) }

@@ -142,7 +142,7 @@ fun CaptureScreen(nav: NavController, vm: CaptureViewModel, autoStart: Boolean) 
         // Outside the scrolling area, so the keyboard never covers Make slips.
         if (deck == DeckState.READY && (hasText || typing)) {
             SlipActions(Modifier.padding(horizontal = Grid.gutter, vertical = Grid.x2)) {
-                RelayButton("Make slips", { vm.extract { nav.navigate("review") } }, Modifier.weight(1f), enabled = hasText, icon = RelayIcons.Receipt)
+                RelayButton("Make slips", { vm.extract { nav.navigate("review") } }, enabled = hasText, icon = RelayIcons.Receipt)
                 RelayButton("Record again", { vm.reset(); elapsed = 0; record() }, kind = ButtonKind.SECONDARY, icon = RelayIcons.Mic)
             }
         }

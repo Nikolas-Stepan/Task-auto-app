@@ -54,7 +54,7 @@ struct SlipChips: View {
     private func chip(_ icon: String, _ text: String, _ color: Color? = nil) -> some View {
         HStack(spacing: 5) {
             Image(systemName: icon).font(.system(size: 12, weight: .semibold)).accessibilityHidden(true)
-            Text(text).relay(.bodySmall).lineLimit(2).multilineTextAlignment(.leading)
+            Text(text).relay(.bodySmall).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
         }
         .foregroundStyle(color ?? c.inkMuted).padding(.horizontal, 10).padding(.vertical, 5)
         .background((color ?? c.ink).opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -189,7 +189,7 @@ struct SlipPage<Content: View>: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: Grid.x3) { content }
-                .padding(.horizontal, Grid.gutter).padding(.bottom, Grid.x6)
+                .padding(.horizontal, Grid.gutter).padding(.bottom, Grid.x16)
                 .frame(maxWidth: 720).frame(maxWidth: .infinity)
         }
     }

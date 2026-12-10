@@ -92,6 +92,7 @@ final class SmokeUITests: XCTestCase {
         XCTAssertTrue(done.firstMatch.waitForExistence(timeout: 5))
         let before = done.count
         done.firstMatch.tap()
+        sleep(2) // a person reads the toast first
         tap("Undo")
         sleep(5)
         shot("05b-undone")

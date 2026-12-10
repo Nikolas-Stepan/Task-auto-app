@@ -49,7 +49,7 @@ class RuleBasedExtractor(private val ids: () -> String = { UUID.randomUUID().toS
                     Clarification("merchant", "Which exact shop do you mean by ${described.joinToString(" and ") { "\"$it\"" }}?")
                 else Clarification("merchant", "Which shop or website should this be bought from?")
             }
-            if (amount == null) clarifications += Clarification("amount", "What budget or amount?")
+            if (amount == null && (purchaseInfo.namedMerchant == null || purchaseInfo.isGift)) clarifications += Clarification("amount", "What budget or amount?")
             if (purchaseInfo.isGift && purchaseInfo.recipient == null) clarifications += Clarification("recipient", "Who is it for?")
         }
 
