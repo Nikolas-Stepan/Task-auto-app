@@ -156,11 +156,11 @@ public final class TaskRepository {
     // MARK: read
 
     /// Active slips plus the ones completed in the last 14 days (the Completed view).
-    public func items() throws -> [TaskItem] {
+    public func items(includeHistory: Bool = false) throws -> [TaskItem] {
         try locked {
             let now = clock(), z = zone(), engine = engine()
             let byId = Dictionary(uniqueKeysWithValues: try store.allTasks().filter { !$0.archived }.map { ($0.id, $0) })
-            return try store.occurrences(completedSince: now.minus(.ofDays(14))).compactMap { o in
+            return try store.occurrences(completedSince: includeHistory ? nil : now.minus(.ofDays(14))).compactMap { o in
                 byId[o.taskId].map { item($0, o, now, z, engine) }
             }
         }
@@ -173,7 +173,7 @@ public final class TaskRepository {
     public func history(_ taskId: String) throws -> [TaskEvent] { try locked { try store.events(taskId: taskId) } }
     public func capture(_ id: String) throws -> CaptureRecord? { try locked { try store.capture(id) } }
     /// Original transcripts, newest first (Archive).
-    public func captures() throws -> [CaptureRecord] { try locked { Array(try store.captures().prefix(100)) } }
+    public func captures() throws -> [CaptureRecord] { try locked { try store.captures() } }
     public func taskCountFor(captureId: String) throws -> Int { try locked { try store.allTasks().filter { $0.captureId == captureId }.count } }
 
     public func item(occurrenceId: String) throws -> TaskItem? {

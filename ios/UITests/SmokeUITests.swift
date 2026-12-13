@@ -109,6 +109,15 @@ final class SmokeUITests: XCTestCase {
         shot("05b-undone")
         XCTAssertEqual(done.count, before, "Undo brought the slip back")
 
+        tap("Search")
+        let search = app.textFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 8))
+        search.tap()
+        search.typeText("dentist")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'dentist'")).firstMatch.waitForExistence(timeout: 8))
+        shot("05c-search")
+        tap("Back")
+
         app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'dentist'")).firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Delivery record"].waitForExistence(timeout: 10) || app.staticTexts["DELIVERY RECORD"].waitForExistence(timeout: 2))
         shot("06-slip-detail")

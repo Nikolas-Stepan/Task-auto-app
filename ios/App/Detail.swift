@@ -1,6 +1,7 @@
 import RelayDesign
 import SpillwayCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 extension String {
     var isBlank: Bool { allSatisfy(\.isWhitespace) }
@@ -172,7 +173,11 @@ struct SettingsScreen: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.relayColors) private var c
 
-    @State private var showCode = false
+    @State private var recoveryCode: String?
+    @State private var pickingBackup = false
+    @State private var restoreURL: URL?
+    @State private var restoreCode = ""
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var typeSize
 
     /// A time-of-day setting as the Date a DatePicker wants.
@@ -249,23 +254,52 @@ struct SettingsScreen: View {
                     RelayButton("Back up now", kind: .secondary, icon: "arrow.down.doc") {
                         do { try Backups.backupNow(model.tasks, zone: model.zone); model.show("Backup saved") } catch { model.show("Backup failed. \(error)") }
                     }
-                    RelayButton(showCode ? "Hide recovery code" : "Show recovery code", kind: .quiet) { showCode.toggle() }
-                }
-                if showCode {
-                    Notice("Write this down. A backup can only be opened with it.", tone: .signal, title: "Recovery code")
-                    Text(tr(Backups.recoveryCode())).relay(.mono, c.ink).textSelection(.enabled)
-                }
-                if let newest = Backups.files().first {
-                    RelayButton("Restore \(newest.lastPathComponent)", kind: .secondary, icon: "arrow.up.doc") {
-                        do {
-                            let n = try Backups.restore(newest, code: Backups.recoveryCode(), into: model.tasks)
-                            model.show(n == 1 ? "Restored 1 slip" : "Restored \(n) slips")
-                        } catch { model.show("\(error)") }
+                    RelayButton(recoveryCode == nil ? "Show recovery code" : "Hide recovery code", kind: .quiet) {
+                        if recoveryCode != nil { recoveryCode = nil }
+                        else {
+                            do { recoveryCode = try Backups.recoveryCode() }
+                            catch { model.show("\(error)") }
+                        }
                     }
+                    RelayButton("Restore…", kind: .secondary, icon: "arrow.up.doc") { pickingBackup = true }
                 }
-
+                if let recoveryCode {
+                    Notice("Write this down. A backup can only be opened with it.", tone: .signal, title: "Recovery code")
+                    Text(verbatim: recoveryCode).relay(.mono, c.ink).textSelection(.enabled).privacySensitive()
+                }
                 SectionHeader("About")
-                MonoText("Spillway \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") · slips and audio stay on this iPhone.")
+                MonoText("Spillway " + (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""))
+                MonoText("No account required. AI providers are optional.")
+                Link(tr("Privacy policy"), destination: URL(string: "https://github.com/Nikolas-Stepan/Task-auto-app/blob/HEAD/PRIVACY.md")!)
+                    .frame(minHeight: Grid.touch)
+            }
+            .onChange(of: scenePhase) { _, phase in if phase != .active { recoveryCode = nil } }
+            .fileImporter(isPresented: $pickingBackup, allowedContentTypes: [.data]) { result in
+                switch result {
+                case .success(let url):
+                    restoreCode = ""
+                    restoreURL = url
+                case .failure(let error): model.show(error.localizedDescription)
+                }
+            }
+            .alert(tr("Restore this backup?"), isPresented: Binding(
+                get: { restoreURL != nil },
+                set: { if !$0 { restoreURL = nil; restoreCode = "" } }
+            ), presenting: restoreURL) { url in
+                SecureField(tr("Recovery code"), text: $restoreCode).textInputAutocapitalization(.characters)
+                Button(tr("Restore")) {
+                    let access = url.startAccessingSecurityScopedResource()
+                    defer { if access { url.stopAccessingSecurityScopedResource() } }
+                    do {
+                        let n = try Backups.restore(url, code: restoreCode, into: model.tasks)
+                        model.tick()
+                        model.show(n == 1 ? "Restored 1 slip" : "Restored \(n) slips")
+                    } catch { model.show("\(error)") }
+                }
+                .disabled(Backups.normalise(restoreCode).count != 20)
+                Button(tr("Cancel"), role: .cancel) {}
+            } message: { url in
+                Text(verbatim: url.lastPathComponent + "\n" + tr("Slips in the backup are added back; anything with the same id is replaced. Nothing here is deleted."))
             }
             .tint(c.ink)
         }

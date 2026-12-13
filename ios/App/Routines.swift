@@ -22,8 +22,19 @@ enum SecretStore {
 
     @discardableResult
     static func put(_ ref: String, _ value: String?) -> Bool {
-        SecItemDelete(query(ref) as CFDictionary)
-        guard let value else { return true }
+        let base = query(ref) as CFDictionary
+        guard let value else {
+            let status = SecItemDelete(base)
+            return status == errSecSuccess || status == errSecItemNotFound
+        }
+        let updates = [kSecValueData as String: Data(value.utf8)]
+        // A failed update must never erase the old credential.
+        let status = SecItemUpdate(base, updates as CFDictionary)
+        if status != errSecItemNotFound { return status == errSecSuccess }
+        return insert(ref, value)
+    }
+
+    static func insert(_ ref: String, _ value: String) -> Bool {
         var q = query(ref)
         q[kSecValueData as String] = Data(value.utf8)
         q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
@@ -148,13 +159,15 @@ enum Backups {
     static func normalise(_ code: String) -> String { String(code.uppercased().filter { alphabet.contains($0) }) }
 
     /// The recovery code, created on first use. Shown in Settings so the user can write it down.
-    static func recoveryCode() -> String {
+    static func recoveryCode() throws -> String {
         if let code = SecretStore.get(codeRef) { return code }
         var rng = SystemRandomNumberGenerator()
         let raw = (0..<20).map { _ in alphabet.randomElement(using: &rng)! }
         let code = stride(from: 0, to: 20, by: 4).map { String(raw[$0..<$0 + 4]) }.joined(separator: "-")
-        SecretStore.put(codeRef, code)
-        return code
+        // If Keychain is locked, do not rotate the key or write a backup nobody can restore.
+        if SecretStore.insert(codeRef, code) { return code }
+        if let existing = SecretStore.get(codeRef) { return existing }
+        throw Failure(description: "Unlock this iPhone to access the recovery code.")
     }
 
     static var folder: URL {
@@ -183,7 +196,8 @@ enum Backups {
 
     static func encrypt(_ plain: Data, _ code: String) throws -> Data {
         var salt = Data(count: 16)
-        _ = salt.withUnsafeMutableBytes { SecRandomCopyBytes(kSecRandomDefault, 16, $0.baseAddress!) }
+        let status = salt.withUnsafeMutableBytes { SecRandomCopyBytes(kSecRandomDefault, 16, $0.baseAddress!) }
+        guard status == errSecSuccess else { throw Failure(description: "Couldn't encrypt the backup.") }
         guard let sealed = try AES.GCM.seal(plain, using: key(code, salt)).combined else { throw Failure(description: "Couldn't encrypt the backup.") }
         return magic + salt + sealed
     }

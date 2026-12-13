@@ -12,6 +12,15 @@ final class TaskRepositoryTests: XCTestCase {
     func capture(_ id: String = "c1") -> CaptureRecord { CaptureRecord(id: id, transcript: "x", extractor: "RULES", createdAt: now) }
     func draft(_ id: String, _ title: String) -> DraftTask { DraftTask(localId: id, title: title, sourceText: title) }
 
+    func testCompletedSlipsStaySearchableBeyondTheDeskWindow() throws {
+        try repo.saveCapture(capture(), [draft("d1", "Water the plants")])
+        let first = try XCTUnwrap(try repo.items().first)
+        _ = try repo.act(first.occurrence.id, .done)
+        now = now.plusSeconds(21 * 86400)
+        XCTAssertTrue(try repo.items().isEmpty)
+        XCTAssertEqual(try repo.items(includeHistory: true).first?.task.title, "Water the plants")
+    }
+
     func testSavingTwiceDoesNotDuplicateAndSayingItAgainMerges() throws {
         let first = try repo.saveCapture(capture(), [draft("d1", "Call the dentist")])
         XCTAssertEqual(first.created.count, 1)

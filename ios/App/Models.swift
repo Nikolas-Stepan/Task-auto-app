@@ -22,6 +22,9 @@ final class ModelManager: NSObject, ObservableObject, URLSessionDownloadDelegate
     init(_ settings: SettingsStore) {
         self.settings = settings
         super.init()
+        // Leftovers from interrupted verification never count as installed.
+        for url in (try? FileManager.default.contentsOfDirectory(at: Self.folder, includingPropertiesForKeys: nil)) ?? []
+            where url.pathExtension == "partial" { try? FileManager.default.removeItem(at: url) }
         if let data = UserDefaults.standard.data(forKey: Self.key), let saved = try? JSONDecoder().decode([String: InstalledModel].self, from: data) {
             installed = saved.filter { FileManager.default.fileExists(atPath: Self.folder.appendingPathComponent($0.value.fileName).path) }
         }
@@ -129,7 +132,8 @@ final class ModelManager: NSObject, ObservableObject, URLSessionDownloadDelegate
                                 newRequest request: URLRequest) async -> URLRequest? {
         // Hugging Face states the file's SHA-256 on the redirect to its storage; that is what the download is checked against.
         let etag = response.value(forHTTPHeaderField: "X-Linked-Etag")?.trimmingCharacters(in: CharacterSet(charactersIn: "\"")).lowercased()
-        if let etag, etag.count == 64 { await MainActor.run { tasks[task.taskIdentifier]?.lfsSha256 = etag } }
+        guard request.url?.scheme == "https" else { return nil }
+        if let etag, etag.count == 64, etag.allSatisfy(\.isHexDigit) { await MainActor.run { tasks[task.taskIdentifier]?.lfsSha256 = etag } }
         return request
     }
 
@@ -149,26 +153,52 @@ final class ModelManager: NSObject, ObservableObject, URLSessionDownloadDelegate
         MainActor.assumeIsolated {
             guard let entry = tasks[id] else { return }
             let spec = entry.spec
-            tasks[id] = nil; progress[spec.id] = nil
-            guard status == 200 else { problems[spec.id] = "The download server answered \(status). Try again later."; return }
-            // The temporary file is removed when this method returns, so it is checked and moved here.
-            // shortcut: hashing 1 GB holds the main thread for a few seconds, move the file first and hash in the background if that stutter matters.
-            let expected = spec.checksum ?? entry.lfsSha256.map { Checksum(.SHA256, $0) }
-            if let expected, Self.hash(location, expected.algorithm) != expected.hex.lowercased() {
-                problems[spec.id] = "The downloaded file doesn't match its checksum, so it was thrown away. Try again."
+            guard status == 200 else {
+                fail(id, "The download server answered \(status). Try again later.")
                 return
             }
-            let target = Self.folder.appendingPathComponent(spec.fileName)
-            try? FileManager.default.removeItem(at: target)
-            do { try FileManager.default.moveItem(at: location, to: target) } catch {
-                problems[spec.id] = "Couldn't store the model. \(error.localizedDescription)"
+            guard let expected = spec.checksum ?? entry.lfsSha256.map({ Checksum(.SHA256, $0) }) else {
+                fail(id, "The download could not be verified. Try again later.")
                 return
             }
-            let size = (try? target.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) ?? spec.approxBytes
-            installed[spec.id] = InstalledModel(id: spec.id, fileName: spec.fileName, sizeBytes: size, checksum: expected, verified: expected != nil,
-                                                sourceUrl: spec.url, installedAtEpochMs: Instant.now().epochMilli)
-            save()
-            if active(spec.role) == nil { activate(spec) }
+            // URLSession deletes its temporary file on return. Move it now and verify off the UI thread.
+            let stage = Self.folder.appendingPathComponent(UUID().uuidString + ".partial")
+            do { try FileManager.default.moveItem(at: location, to: stage) } catch {
+                fail(id, "Couldn't store the model. \(error.localizedDescription)")
+                return
+            }
+            progress[spec.id] = 0.99
+            Task { @MainActor in
+                defer { try? FileManager.default.removeItem(at: stage) }
+                let digest = await Task.detached(priority: .utility) { Self.hash(stage, expected.algorithm) }.value
+                guard self.tasks[id] != nil else { return } // cancelled while verifying
+                guard digest == expected.hex.lowercased() else {
+                    self.fail(id, "The downloaded file doesn't match its checksum, so it was thrown away. Try again.")
+                    return
+                }
+                let target = Self.folder.appendingPathComponent(spec.fileName)
+                do {
+                    if FileManager.default.fileExists(atPath: target.path) {
+                        _ = try FileManager.default.replaceItemAt(target, withItemAt: stage)
+                    } else { try FileManager.default.moveItem(at: stage, to: target) }
+                } catch {
+                    self.fail(id, "Couldn't store the model. \(error.localizedDescription)")
+                    return
+                }
+                let size = (try? target.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) ?? spec.approxBytes
+                self.tasks[id] = nil; self.progress[spec.id] = nil
+                self.installed[spec.id] = InstalledModel(id: spec.id, fileName: spec.fileName, sizeBytes: size, checksum: expected,
+                    verified: true, sourceUrl: spec.url, installedAtEpochMs: Instant.now().epochMilli)
+                self.save()
+                if self.active(spec.role) == nil { self.activate(spec) }
+            }
+        }
+    }
+
+    private func fail(_ id: Int, _ problem: String) {
+        if let entry = tasks.removeValue(forKey: id) {
+            progress[entry.spec.id] = nil
+            problems[entry.spec.id] = problem
         }
     }
 

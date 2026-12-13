@@ -31,6 +31,7 @@ struct Shell: View {
                     case .review: ReviewScreen()
                     case .occurrence(let id): TaskDetailScreen(occurrenceId: id)
                     case .settings: SettingsScreen()
+                    case .search: SearchScreen()
                     case .models: ModelsScreen().environmentObject(model.models)
                     case .providers: ProvidersScreen()
                     case .job(let id): JobScreen(jobId: id)
@@ -106,7 +107,7 @@ private struct NavBar: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
-        .accessibilityLabel(badge > 0 ? "\(name), \(badge) waiting" : name)
+        .accessibilityLabel(tr(name) + (badge > 0 ? tr(", \(badge) waiting") : ""))
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 
@@ -188,6 +189,7 @@ private enum DeskSection: String, CaseIterable {
 /// Desk: today's work. Redelivered slips (reminders that have fired and are waiting), work in hand, and the rest
 /// of today. Finished slips leave the desk with a stamp.
 struct DeskScreen: View {
+    @EnvironmentObject private var capture: CaptureModel
     @EnvironmentObject private var model: AppModel
 
     private func sorted(_ section: DeskSection, _ list: [TaskItem]) -> [TaskItem] {
@@ -214,7 +216,10 @@ struct DeskScreen: View {
         let today = model.now.atZone(model.zone).date
         SlipPage {
             DestinationHeader(title: "Desk", status: "\(Format.date(today)) · " + (live.isEmpty && later > 0 ? "\(later) coming up" : "\(live.count - inHand) open · \(inHand) in hand")) {
-                RelayIconButton("gearshape", "Settings") { model.open(.settings) }
+                HStack(spacing: 0) {
+                    RelayIconButton("magnifyingglass", "Search") { model.open(.search) }
+                    RelayIconButton("gearshape", "Settings") { model.open(.settings) }
+                }
             }
             let doneToday = model.items.filter { $0.occurrence.status == .DONE && $0.occurrence.completedAt.map { $0.atZone(model.zone).date == today } == true }.count
             if doneToday + live.count > 0 { DayProgress(done: doneToday, total: doneToday + live.count) }
@@ -247,8 +252,14 @@ struct DeskScreen: View {
                         RelayButton("See all \(later) in Schedule", kind: .secondary, icon: "calendar") { model.goPrimary(.schedule) }
                     }
                 } else {
-                    EmptyState("Nothing on the desk", "When something is on your mind, press the yellow key and say or type it. Slips appear here when they're due today.") {
-                        RelayButton("Capture", kind: .signal, icon: "mic.fill") { model.open(.capture) }
+                    EmptyState("What’s on your mind?", "Type or say a few things at once. Check each task before saving it.") {
+                        SlipActions {
+                            RelayButton("Type a list", kind: .signal, icon: "keyboard") {
+                                capture.typing = true
+                                model.open(.capture)
+                            }
+                            RelayButton("Capture", kind: .secondary, icon: "mic.fill") { model.open(.capture) }
+                        }
                     }
                 }
             }
@@ -291,7 +302,7 @@ struct ScheduleScreen: View {
 
     private func key(_ i: TaskItem) -> Instant { i.dueAt ?? i.occurrence.nextReminderAt ?? .max }
     /// A deadline without a time is due at the END of its day (next midnight): step back so it is listed on its own day.
-    private func day(_ i: TaskItem) -> LocalDate? { (i.dueAt?.minusSeconds(1) ?? i.occurrence.nextReminderAt)?.atZone(model.zone).date }
+    private func day(_ i: TaskItem) -> LocalDate? { (i.dueAt.map { i.task.deadline?.value.time == nil ? $0.minusSeconds(1) : $0 } ?? i.occurrence.nextReminderAt)?.atZone(model.zone).date }
 
     var body: some View {
         let byLane = Dictionary(grouping: model.items.filter { Lane.of($0) != nil }) { Lane.of($0)! }
@@ -327,6 +338,8 @@ private enum Drawer: String, CaseIterable { case filed = "Filed", receipts = "Re
 
 /// Archive: completed slips, receipts for forwarded work and the original transcripts.
 struct ArchiveScreen: View {
+    @EnvironmentObject private var dispatch: Dispatch
+    @State private var history: [TaskItem] = []
     @EnvironmentObject private var model: AppModel
     @Environment(\.relayColors) private var c
     @State private var drawer = Drawer.filed
@@ -338,10 +351,15 @@ struct ArchiveScreen: View {
     }
 
     var body: some View {
-        let filed = model.items.filter { $0.occurrence.status == .DONE }
+        let receipts = dispatch.jobs.filter { $0.result != nil && $0.state.isTerminal }
+        let filed = history.filter { $0.occurrence.status == .DONE }
             .sorted { ($0.occurrence.completedAt ?? .epoch) > ($1.occurrence.completedAt ?? .epoch) }
         SlipPage {
-            DestinationHeader("Archive", "\(filed.count) filed · \(model.captures.count) transcripts")
+            DestinationHeader(title: "Archive", status: "\(filed.count) filed · \(model.captures.count) transcripts") {
+                RelayIconButton("magnifyingglass", "Search") { model.open(.search) }
+            }
+            .onAppear { history = (try? model.tasks.items(includeHistory: true)) ?? model.items }
+            .onChange(of: model.items) { _, items in history = (try? model.tasks.items(includeHistory: true)) ?? items }
             // A row of mutually exclusive drawers with full-height targets.
             HStack(spacing: 0) {
                 ForEach(Drawer.allCases, id: \.self) { d in
@@ -367,10 +385,21 @@ struct ArchiveScreen: View {
                             FieldRow("Done by", i.occurrence.assignee == .AI ? "Forwarded – see Receipts" : "You")
                         }
                     }
-                    MonoText("Showing the last 14 days. Older history stays on each task.")
                 }
             case .receipts:
-                EmptyState("No receipts", "When forwarded work comes back, its receipt is kept here with the evidence for what was done.", icon: "doc.text")
+                if receipts.isEmpty {
+                    EmptyState("No receipts", "When forwarded work comes back, its receipt is kept here with the evidence for what was done.", icon: "doc.text")
+                }
+                ForEach(receipts) { job in
+                    DispatchSlip("Forwarded", ref: refNumber("J", job.id), tone: .delegation,
+                                 onTap: { model.open(.job(job.id)) }) {
+                        SlipTitle(job.taskTitle)
+                        if let result = job.result {
+                            MonoText(result.verified ? "Delivered and verified" : "Result – not verified")
+                            Text(verbatim: result.summary).relay(.bodySmall, c.ink).lineLimit(4)
+                        }
+                    }
+                }
             case .transcripts:
                 if model.captures.isEmpty {
                     EmptyState("No transcripts", "What you dictate is kept here word for word, next to the slips it became.", icon: "text.quote")

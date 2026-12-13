@@ -11,6 +11,7 @@ enum Route: Hashable {
     case review
     case occurrence(String)
     case settings
+    case search
     case models
     case providers
     case job(String)

@@ -38,6 +38,7 @@ final class CaptureModel: ObservableObject {
 
     /// Whisper mode: the recording is transcribed after Stop, on this iPhone.
     private func transcribe(_ model: AppModel) async {
+        let requestID = captureId
         let audio = dictation.takeSamples()
         startedAt = nil
         guard audio.count > 16000 / 2 else { phase = .idle; typing = true; message = "That was too short to hear. Try again or type."; return }
@@ -45,10 +46,13 @@ final class CaptureModel: ObservableObject {
         var text = "", problem: String?
         do {
             switch try await pipeline(model).transcribe(audio, languageHint: model.settings.speechLanguage) {
-            case .text(let heard, let report): text = heard; sttEngine = report.engine
+            case .text(let heard, let report):
+                guard requestID == captureId else { return }
+                text = heard; sttEngine = report.engine
             case .noModel(let why): problem = why
             }
         } catch { problem = "The speech model couldn't transcribe that. \(error)" }
+        guard requestID == captureId else { return }
         phase = .idle
         originalTranscript = text; transcript = text
         message = problem ?? (text.isBlank ? "Didn't catch any words. Try again or type." : nil)
@@ -56,6 +60,7 @@ final class CaptureModel: ObservableObject {
     }
 
     func record(_ model: AppModel) async {
+        let requestID = captureId
         let language = model.settings.speechLanguage, whisper = model.models.speechSlot != nil
         message = nil
         guard await dictation.requestPermissions(speech: !whisper) else {
@@ -63,13 +68,14 @@ final class CaptureModel: ObservableObject {
             message = "Microphone or speech recognition access is off. You can type instead, or allow both in Settings → Spillway."
             return
         }
+        guard requestID == captureId else { return }
         if !whisper, let reason = dictation.unavailableReason(language) {
             typing = true; message = reason + " Or download a speech model in Settings › On-device models."
             return
         }
         do {
             try dictation.start(language: language, whisper: whisper) { [weak self] text, problem in
-                guard let self else { return }
+                guard let self, self.captureId == requestID else { return }
                 if whisper { Task { await self.transcribe(model) }; return }
                 self.phase = .idle; self.startedAt = nil
                 self.originalTranscript = text; self.transcript = text
@@ -92,9 +98,11 @@ final class CaptureModel: ObservableObject {
     /// Sorts the transcript into draft slips. Nothing is stored until `file`.
     func extract(_ model: AppModel) async {
         let text = transcript.trimmed
+        let requestID = captureId
         guard !text.isEmpty, phase != .extracting else { return }
         phase = .extracting; message = nil
         let result = await pipeline(model).extract(text, ExtractionContext(now: .now(), zone: model.zone))
+        guard requestID == captureId, phase == .extracting else { return }
         outcome = result; drafts = result.extraction.tasks; editing = []
         phase = .review
         model.open(.review)
@@ -178,14 +186,14 @@ struct CaptureScreen: View {
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: Grid.x4) {
-                    Deck(status: status, recording: recording, busy: busy)
-                    if !recording && !busy {
+                    if !editor { Deck(status: status, recording: recording, busy: busy) }
+                    if !recording && !busy && !editor {
                         SlipActions {
                             RelayButton(hasText ? "Record again" : "Record", kind: hasText || capture.typing ? .secondary : .signal, icon: "mic.fill") {
                                 focused = false
                                 Task { await capture.record(model) }
                             }
-                            if !editor { RelayButton("Type instead", kind: .secondary, icon: "keyboard") { capture.typing = true; focused = true } }
+                            RelayButton("Type instead", kind: .secondary, icon: "keyboard") { capture.typing = true; focused = true }
                         }
                     }
                     if recording {
@@ -204,6 +212,7 @@ struct CaptureScreen: View {
                                 .padding(Grid.x4).background(c.paperRaised, in: RoundedRectangle(cornerRadius: Radii.control, style: .continuous))
                                 .overlay { RoundedRectangle(cornerRadius: Radii.control, style: .continuous).strokeBorder(focused ? c.ink : c.rule, lineWidth: focused ? 2 : 1) }
                                 .accessibilityLabel(tr("Transcript"))
+                                .onAppear { if capture.typing && !hasText { focused = true } }
                                 // Also on the keyboard: on an iPad its shortcut bar can sit over the button below.
                                 .toolbar {
                                     ToolbarItemGroup(placement: .keyboard) {
@@ -227,6 +236,10 @@ struct CaptureScreen: View {
                 RelayButton("Make slips", icon: "doc.plaintext") { focused = false; Task { await capture.extract(model) } }
                     .disabled(!hasText).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Grid.gutter).padding(.vertical, Grid.x2)
             }
+        }
+        .onDisappear {
+            if capture.phase == .recording { capture.cancelRecording() }
+            if capture.phase == .extracting { capture.phase = .idle }
         }
     }
 }
@@ -302,19 +315,19 @@ struct ReviewScreen: View {
                 VStack(alignment: .leading, spacing: Grid.x2) {
                     if let ex = capture.outcome?.extraction.extractor {
                         MonoText(ex.kind == .LOCAL_LLM ? "Sorted on this iPhone · \(ex.label)" : "Sorted by the basic parser (no AI model)")
-                        if ex.kind == .RULES { Notice("The basic parser splits your words literally. Check each slip.", tone: .signal) }
                     }
                     // The "AI is off" notice repeats the line above when the basic parser did the sorting.
                     ForEach(((capture.outcome?.notices ?? []) + (capture.outcome?.extraction.warnings ?? [])).filter { !$0.contains("basic parser") }, id: \.self) { Notice($0, tone: .signal) }
-                    // How to read the marks on a slip.
-                    VStack(alignment: .leading, spacing: Grid.x1) {
-                        HStack(spacing: Grid.x2) { OriginMark(.stated); MonoText("from your words") }
-                        HStack(spacing: Grid.x2) { OriginMark(.suggested); MonoText("a guess – check it") }
-                        HStack(spacing: Grid.x2) { OriginMark(.default); MonoText("standard setting") }
-                    }
-                    .accessibilityElement(children: .combine)
                     RelayButton(showTranscript ? "Hide transcript" : "Show transcript", kind: .quiet, icon: "text.quote") { showTranscript.toggle() }
-                    if showTranscript { Text(verbatim: capture.transcript).relay(.bodySmall, c.inkMuted) }
+                    if showTranscript {
+                        Text(verbatim: capture.transcript).relay(.bodySmall, c.inkMuted)
+                        VStack(alignment: .leading, spacing: Grid.x1) {
+                            HStack(spacing: Grid.x2) { OriginMark(.stated); MonoText("from your words") }
+                            HStack(spacing: Grid.x2) { OriginMark(.suggested); MonoText("a guess – check it") }
+                            HStack(spacing: Grid.x2) { OriginMark(.default); MonoText("standard setting") }
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
                     if let message = capture.message { Notice(message, tone: .exception) }
                 }
                 .padding(.top, Grid.x3)
