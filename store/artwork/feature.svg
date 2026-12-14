@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="500" viewBox="0 0 1024 500">
+  <title>Spillway – Speak or type a list. Get a plan.</title>
+  <defs>
+    <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
+      <circle cx="10" cy="10" r="1" fill="#fff" opacity=".11"/>
+    </pattern>
+    <g id="ticket">
+      <rect x="6" y="12" width="318" height="120" rx="15" fill="#101411" opacity=".43"/>
+      <rect width="318" height="120" rx="15" fill="#faf8f2"/>
+      <path d="M248 0V120" stroke="#96998f" stroke-dasharray="4 5" stroke-width="1.7"/>
+      <circle cx="248" r="7" fill="#222521"/><circle cx="248" cy="120" r="7" fill="#222521"/>
+      <rect x="24" y="28" width="109" height="14" rx="5" fill="#222521"/>
+      <rect x="24" y="58" width="184" height="9" rx="4" fill="#b5b4aa"/>
+      <rect x="24" y="80" width="135" height="9" rx="4" fill="#cdc9bc"/>
+      <rect x="269" y="45" width="29" height="29" rx="6" fill="none" stroke="#222521" stroke-width="3.5"/>
+    </g>
+  </defs>
+  <rect width="1024" height="500" fill="#222521"/>
+  <rect width="1024" height="500" fill="url(#grid)"/>
+  <circle cx="793" cy="249" r="213" fill="#edb735"/>
+  <path d="M480 250h58l8-21 11 43 12-73 12 95 14-132 14 178 16-222 12 195 17-149 14 145 12-90 12 60 14-72 12 43h80" fill="none" stroke="#f2efe6" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+  <g transform="translate(648 70) rotate(9 150 60)"><use href="#ticket"/></g>
+  <g transform="translate(607 188) rotate(-4 150 60)"><use href="#ticket"/></g>
+  <g transform="translate(640 302) rotate(5 150 60)">
+    <use href="#ticket"/>
+    <path d="M274 54l11 12 22-27" fill="none" stroke="#38684c" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text x="69" y="249" font-family="Space Grotesk" font-weight="700" font-size="99" letter-spacing="-5" fill="#faf8f2">Spillway</text>
+  <rect x="74" y="135" width="32" height="7" fill="#edb735"/>
+  <text x="74" y="311" font-family="Inter" font-size="26" fill="#f2efe6">Speak or type a list. Get a plan.</text>
+</svg>

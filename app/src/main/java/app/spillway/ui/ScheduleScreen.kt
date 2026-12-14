@@ -53,12 +53,14 @@ fun ScheduleScreen(nav: NavController) {
     val byLane = items.groupBy(::lane)
     val dayFmt = DateTimeFormatter.ofPattern("EEE d MMM", app.spillway.data.Format.locale)
     // A deadline without a time is due at the END of its day (next midnight): step back so it is listed on its own day.
-    fun day(i: TaskItem): LocalDate? = (i.dueAt?.minusSeconds(1) ?: i.occurrence.nextReminderAt)?.atZone(zone)?.toLocalDate()
+    fun day(i: TaskItem): LocalDate? = (i.dueAt?.let { due ->
+        if (i.task.deadline?.value?.time == null) due.minusSeconds(1) else due
+    } ?: i.occurrence.nextReminderAt)?.atZone(zone)?.toLocalDate()
     val order = compareBy<TaskItem>({ it.dueAt ?: it.occurrence.nextReminderAt ?: Instant.MAX }, { it.task.title })
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = Grid.gutter, end = Grid.gutter, bottom = Grid.x16), verticalArrangement = Arrangement.spacedBy(Grid.x3)) {
         item(key = "header") {
-            DestinationHeader("Schedule", "${byLane[Lane.UPCOMING].orEmpty().size} UPCOMING · ${byLane[Lane.DEFERRED].orEmpty().size} DEFERRED · ${byLane[Lane.STANDING].orEmpty().size} STANDING")
+            DestinationHeader("Schedule", "${byLane[Lane.UPCOMING].orEmpty().size} UPCOMING · ${byLane[Lane.DEFERRED].orEmpty().size} DEFERRED · ${byLane[Lane.STANDING].orEmpty().size} STANDING") { SearchButton(nav) }
         }
         if (byLane.keys.none { it != null }) item(key = "empty") {
             EmptyState("Nothing scheduled ahead", "Slips with a later deadline or reminder, deferred slips and repeating tasks appear here.", icon = RelayIcons.Schedule)

@@ -104,7 +104,7 @@ interface TaskDao {
     @Query("SELECT * FROM events") suspend fun allEvents(): List<EventEntity>
     @Query("SELECT * FROM captures") suspend fun allCaptures(): List<CaptureEntity>
     @Query("SELECT * FROM captures WHERE id = :id") suspend fun capture(id: String): CaptureEntity?
-    @Query("SELECT * FROM captures ORDER BY createdAt DESC LIMIT 100") fun observeCaptures(): Flow<List<CaptureEntity>>
+    @Query("SELECT * FROM captures ORDER BY createdAt DESC") fun observeCaptures(): Flow<List<CaptureEntity>>
     @Query("SELECT COUNT(*) FROM tasks WHERE captureId = :captureId") suspend fun taskCountFor(captureId: String): Int
 
     @Query("SELECT * FROM tasks WHERE archived = 0") fun observeTasks(): Flow<List<TaskEntity>>

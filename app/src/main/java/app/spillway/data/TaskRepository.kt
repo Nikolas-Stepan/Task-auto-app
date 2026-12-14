@@ -30,6 +30,8 @@ import app.spillway.core.reminder.SkipTarget
 import app.spillway.core.reminder.TaskView
 import app.spillway.core.reminder.TaskViews
 import app.spillway.core.reminder.Transition
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -55,7 +57,8 @@ sealed interface TaskAction {
     data class OverrideNext(val at: Instant) : TaskAction
     data class ChangeInterval(val policy: ReminderPolicy) : TaskAction
     /** Restores [previousJson] (the snapshot before an action) and removes an occurrence the action created. */
-    data class Undo(val previousJson: String, val createdOccurrenceId: String?, val label: String, val createdTaskId: String? = null) : TaskAction
+    data class Undo(val previousJson: String, val createdOccurrenceId: String?, val label: String,
+                    val createdTaskId: String? = null, val previousChecklist: List<CheckItem>? = null) : TaskAction
 }
 
 data class ActResult(val message: String, val undo: TaskAction.Undo?, val occurrence: Occurrence)
@@ -116,8 +119,8 @@ class TaskRepository(
 
     private val minuteTicker: Flow<Unit> = flow { while (true) { emit(Unit); delay(60_000) } }
 
-    fun observeItems(): Flow<List<TaskItem>> {
-        val since = clock().minus(Duration.ofDays(14)).toEpochMilli()
+    fun observeItems(includeHistory: Boolean = false): Flow<List<TaskItem>> {
+        val since = if (includeHistory) Long.MIN_VALUE else clock().minus(Duration.ofDays(14)).toEpochMilli()
         return combine(dao.observeTasks(), dao.observeOccurrences(since), minuteTicker) { tasks, occs, _ ->
             val byId = tasks.associate { it.id to task(it) }
             val now = clock(); val z = zone(); val engine = engine(); val views = views()
@@ -126,7 +129,7 @@ class TaskRepository(
                 val o = occ(oe)
                 TaskItem(t, o, views.viewOf(t, o, now, z), engine.dueInstant(t, o, z))
             }
-        }
+        }.flowOn(Dispatchers.Default)
     }
 
     suspend fun snapshot(): List<TaskItem> = observeItems().first()
@@ -164,9 +167,8 @@ class TaskRepository(
             dao.upsertCapture(capture)
             val all = dao.allTasks().map(::task)
             // Open slips a new item could belong to (only ones with an active occurrence).
-            val open = if (!auto.mergeDuplicates) mutableListOf() else all.filter { t ->
-                !t.archived && dao.occurrencesFor(t.id).any { !occ(it).status.isTerminal }
-            }.toMutableList()
+            val activeIds = if (auto.mergeDuplicates) dao.active().mapTo(hashSetOf()) { it.taskId } else emptySet()
+            val open = all.filterTo(mutableListOf()) { !it.archived && it.id in activeIds }
             val created = mutableListOf<Task>(); val merged = mutableListOf<Task>()
             for (d in drafts) {
                 if (dao.task(d.localId) != null) continue // already saved
@@ -222,19 +224,20 @@ class TaskRepository(
         }
     }
 
-    /** Ticks a list item. Ticking the last one completes the slip. Returns a short message. */
     /** The message to show, and the completing action (with its Undo) when the last tick finished the slip. */
     suspend fun toggleCheck(taskId: String, index: Int): Pair<String, ActResult?>? {
-        val (msg, completeOcc) = mutex.withLock {
+        val (msg, completeOcc, before) = mutex.withLock {
             val t = dao.task(taskId)?.let(::task) ?: return null
             if (index !in t.checklist.indices) return null
             if (t.checklist.all { it.done } && dao.occurrencesFor(taskId).none { !occ(it).status.isTerminal }) return "This list is finished" to null
             val list = t.checklist.mapIndexed { i, c -> if (i == index) c.copy(done = !c.done) else c }
             dao.upsertTask(entity(t.copy(checklist = list)))
             val last = if (list.all { it.done }) dao.occurrencesFor(taskId).map(::occ).firstOrNull { !it.status.isTerminal } else null
-            "${list.count { it.done }} of ${list.size} ticked" to last
+            Triple("${list.count { it.done }} of ${list.size} ticked", last, t.checklist)
         }
-        if (completeOcc != null) act(completeOcc.id, TaskAction.Done)?.let { return "All ticked – done" to it }
+        if (completeOcc != null) act(completeOcc.id, TaskAction.Done)?.let {
+            return "All ticked – done" to it.copy(undo = it.undo?.copy(previousChecklist = before))
+        }
         onChanged()
         return msg to null
     }
@@ -388,14 +391,24 @@ class TaskRepository(
                     is TaskAction.OverrideNext -> engine.overrideNextReminder(o, action.at, now)
                     is TaskAction.ChangeInterval -> engine.changeInterval(t, o, action.policy, now, z).let { (nt, tr) -> t = nt; dao.upsertTask(entity(nt)); tr }
                     is TaskAction.Undo -> {
-                        action.createdOccurrenceId?.let { dao.deleteOccurrence(it) }
-                        engine.undo(json.decodeFromString(Occurrence.serializer(), action.previousJson), o, now, action.label)
+                        val previous = json.decodeFromString(Occurrence.serializer(), action.previousJson)
+                        if (previous.id != o.id || o.version != previous.version + 1) return@withTransaction null
+                        action.createdOccurrenceId?.let { id ->
+                            val created = dao.occurrence(id)?.let(::occ) ?: return@withTransaction null
+                            if (created.version != 0L || created.status != OccurrenceStatus.OPEN) return@withTransaction null
+                            dao.deleteOccurrence(id)
+                        }
+                        action.previousChecklist?.let { dao.upsertTask(entity(t.copy(checklist = it))) }
+                        engine.undo(previous, o, now, action.label)
                     }
                 }
             } catch (e: IllegalTransition) {
                 return@withTransaction null
             }
             persist(tr)
+            if (tr.created != null && t.checklist.isNotEmpty()) {
+                dao.upsertTask(entity(t.copy(checklist = t.checklist.map { it.copy(done = false) })))
+            }
             if (action is TaskAction.Undo) action.createdTaskId?.let { withdraw(it, now) }
             var label = describe(action, tr, z)
             // "Ask Peter for the invoice" done → check back in a few days.
@@ -414,7 +427,7 @@ class TaskRepository(
                 }
             }
             val undo = if (action is TaskAction.Undo || action is TaskAction.ChangeInterval) null
-            else TaskAction.Undo(before, tr.created?.id, label, followTask?.id)
+            else TaskAction.Undo(before, tr.created?.id, label, followTask?.id, t.checklist.takeIf { tr.created != null })
             ActResult(label, undo, tr.occurrence)
         }
         if (result != null) onChanged()

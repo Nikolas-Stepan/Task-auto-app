@@ -89,11 +89,9 @@ tasks (default: Notification / Pop-up). A task can override it in its reminder s
 |---|---|
 | Notification | The behaviour above: grouped, capped at 3, sound at most every 10 minutes. |
 | Pop-up | High-importance channel, outside the group: it drops down as a banner over whatever is on screen, with sound, on **every** reminder, and the banner carries the four buttons. |
-| Alarm | Rings on the **alarm** volume and repeats until answered (or until the ring time, default 2 min, runs out; then it stays as a silent notice). With the phone locked or the screen off it opens a full-screen slip over the lock screen; while you are using the phone Android shows it as a banner that stays until you press a button. Alarms are never capped or rate-limited. |
+| Alarm | Uses the alarm notification channel. Tap its notification to open the slip. The system controls sound and lock-screen visibility. |
 
-Limits: Do Not Disturb still applies unless Spillway is allowed in it. On Android 14+ the user can switch off
-full-screen alerts for an app (Settings shows the status and a shortcut); alarms then still ring as a banner.
-A swiped-away alarm stops ringing and comes back as a silent notice; it rings again at the next reminder.
+Do Not Disturb and notification settings still apply.
 
 ### Getting louder near the deadline
 

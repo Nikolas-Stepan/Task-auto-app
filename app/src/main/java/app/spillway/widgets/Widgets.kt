@@ -41,14 +41,18 @@ object WidgetUpdater {
 
     suspend fun update(context: Context) {
         val g = SpillwayApp.graph(context)
-        val items = g.tasks.snapshot()
         val mgr = AppWidgetManager.getInstance(context)
+        val quick = mgr.getAppWidgetIds(ComponentName(context, QuickCaptureWidget::class.java))
+        val next = mgr.getAppWidgetIds(ComponentName(context, NextTaskWidget::class.java))
+        val desk = mgr.getAppWidgetIds(ComponentName(context, TodayWidget::class.java))
+        quick.forEach { mgr.updateAppWidget(it, captureViews(context)) }
+        if (next.isEmpty() && desk.isEmpty()) return
+        val items = g.tasks.snapshot()
         val now = Instant.now(); val zone = ZoneId.systemDefault()
-        mgr.getAppWidgetIds(ComponentName(context, QuickCaptureWidget::class.java)).forEach { mgr.updateAppWidget(it, captureViews(context)) }
         val today = items.filter { it.view == TaskView.TODAY }.sortedWith(compareBy({ it.dueAt ?: it.occurrence.nextReminderAt ?: Instant.MAX }, { it.task.createdAt }))
         val q = queue(items, today)
-        mgr.getAppWidgetIds(ComponentName(context, NextTaskWidget::class.java)).forEach { mgr.updateAppWidget(it, nextViews(context, q, nextPage(context), now, zone)) }
-        mgr.getAppWidgetIds(ComponentName(context, TodayWidget::class.java)).forEach { mgr.updateAppWidget(it, todayViews(context, today, items, now, zone)) }
+        next.forEach { mgr.updateAppWidget(it, nextViews(context, q, nextPage(context), now, zone)) }
+        desk.forEach { mgr.updateAppWidget(it, todayViews(context, today, items, now, zone)) }
     }
 
     private fun open(context: Context, code: Int, build: Intent.() -> Unit) = PendingIntent.getActivity(

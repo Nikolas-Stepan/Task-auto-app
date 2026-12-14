@@ -94,7 +94,7 @@ private fun RowScope.NavItem(d: RelayDestination, selected: Boolean, onSelect: (
             repeat(2) { flash.animateTo(1f, motion.spec(140)); flash.animateTo(0f, motion.spec(220)) }
         }
     }
-    val spoken = d.label + if (d.badge > 0) ", ${d.badge} waiting" else ""
+    val spoken = tr(d.label) + if (d.badge > 0) tr(", ${d.badge} waiting") else ""
     Column(
         Modifier.weight(1f).heightIn(min = Grid.touch).fillMaxWidth()
             .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(d.key) })
@@ -133,8 +133,8 @@ fun CaptureKey(onClick: () -> Unit, label: String, modifier: Modifier = Modifier
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             Modifier.size(56.dp).clip(CircleShape).background(c.signal).border(2.dp, c.ink, CircleShape)
-                .clickable(role = Role.Button, onClickLabel = label, onClick = onClick)
-                .semantics { contentDescription = label },
+                .clickable(role = Role.Button, onClickLabel = tr(label), onClick = onClick)
+                .semantics { contentDescription = tr(label) },
             contentAlignment = Alignment.Center,
         ) { Icon(RelayIcons.Mic, null, Modifier.size(26.dp), tint = c.onSignal) }
     }
@@ -146,15 +146,12 @@ fun CaptureKey(onClick: () -> Unit, label: String, modifier: Modifier = Modifier
  */
 @Composable
 fun DestinationHeader(title: String, meta: String?, modifier: Modifier = Modifier, trailing: (@Composable RowScope.() -> Unit)? = null) {
-    Row(
-        modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).padding(start = Grid.gutter, end = Grid.x1, top = Grid.x4, bottom = Grid.x2),
-        verticalAlignment = Alignment.Top,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(tr(title), Modifier.semantics { heading() }, style = Relay.type.display, color = Relay.colors.ink)
-            if (meta != null) MonoText(meta, Modifier.padding(top = Grid.x1))
+    Column(modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).padding(top = Grid.x4, bottom = Grid.x2)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(tr(title), Modifier.weight(1f).semantics { heading() }, style = Relay.type.display, color = Relay.colors.ink)
+            if (trailing != null) Row(verticalAlignment = Alignment.CenterVertically, content = trailing)
         }
-        if (trailing != null) Row(verticalAlignment = Alignment.CenterVertically, content = trailing)
+        if (meta != null) MonoText(meta, Modifier.padding(top = Grid.x1))
     }
 }
 

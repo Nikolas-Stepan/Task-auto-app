@@ -14,16 +14,17 @@ object BriefBuilder {
         else -> OutcomeKind.GENERIC
     }
 
-    fun build(task: Task, sourceText: String?, extraInstructions: String?): String = buildString {
+    fun build(task: Task, extraInstructions: String?): String = buildString {
         appendLine("Task: ${task.title}")
-        sourceText?.let { appendLine("The user's own words: \"$it\"") }
+        // Never reopen the source capture. A single sentence can include unrelated tasks.
+        val items = task.checklist.filterNot { it.done }
+        if (items.isNotEmpty()) appendLine("Checklist: " + items.joinToString(", ") { it.text })
         task.notes?.let { appendLine("Notes: $it") }
         task.deadline?.let { d ->
             val v = d.value
-            append("Deadline (stated by the user): ${v.date.format(DateTimeFormatter.ISO_LOCAL_DATE)}")
+            append("Deadline: ${v.date.format(DateTimeFormatter.ISO_LOCAL_DATE)}")
             v.time?.let { append(" ${it}") }
             v.endDate?.let { append(" – ${it}") }
-            v.phrase?.let { append(" (\"$it\")") }
             appendLine()
         }
         if (task.people.isNotEmpty()) appendLine("People mentioned: ${task.people.joinToString { it.value }}")

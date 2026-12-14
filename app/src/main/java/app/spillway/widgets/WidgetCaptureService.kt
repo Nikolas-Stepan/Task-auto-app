@@ -92,6 +92,7 @@ class WidgetCaptureService : Service() {
         fun canRunFromWidget(context: Context): Boolean {
             val g = SpillwayApp.graph(context)
             if (!AudioCapture(context).hasPermission()) return false
+            if (!androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()) return false
             val whisper = g.settings.current.activeSpeechModelId?.let { id -> g.models.spec(id)?.let { g.models.downloader.installed(it) } } != null
             return whisper || (g.settings.current.allowSystemRecognizer && ContinuousDictation(context).isAvailable())
         }
@@ -128,7 +129,8 @@ class WidgetCaptureService : Service() {
             ACTION_TOGGLE -> when {
                 audio != null || dictation?.isActive == true -> stopAndFile()
                 work?.isActive == true -> Unit // already sorting the last one
-                else -> startRecording()
+                else -> if (canRunFromWidget(this)) startRecording()
+                else problem("Open Spillway to check microphone, notifications and speech recognition.")
             }
             ACTION_CANCEL -> { audio?.cancel(); audio = null; dictation?.cancel(); WidgetCaptureState.set(this, WidgetCaptureState.State()); finish() }
             else -> if (work?.isActive != true && audio == null && dictation?.isActive != true) finish()

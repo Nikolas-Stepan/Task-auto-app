@@ -14,6 +14,12 @@ import androidx.compose.ui.unit.dp
  * labels on instrument panels, not friendly blobs. Icons are tinted by the caller (Icon(tint = …)).
  */
 object RelayIcons {
+    val Search by lazy {
+        icon("Search") {
+            stroke { circle(10f, 10f, 6.5f); moveTo(15f, 15f); lineTo(21f, 21f) }
+        }
+    }
+
     val Mic by lazy {
         icon("Mic") {
             stroke { moveTo(9f, 6f); arcToRelative(3f, 3f, 0f, false, true, 6f, 0f); verticalLineTo(12f); arcToRelative(3f, 3f, 0f, false, true, -6f, 0f); close() }

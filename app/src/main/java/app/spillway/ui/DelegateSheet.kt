@@ -84,7 +84,6 @@ fun DelegateSheet(item: TaskItem, onDismiss: () -> Unit, onStarted: (String) -> 
 
     val needed = when (outcome) {
         OutcomeKind.CALENDAR_EVENT -> arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR)
-        OutcomeKind.SEND_MESSAGE -> arrayOf(Manifest.permission.READ_CONTACTS)
         else -> emptyArray()
     }
     val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { start() }
@@ -139,7 +138,12 @@ fun DelegateSheet(item: TaskItem, onDismiss: () -> Unit, onStarted: (String) -> 
                 }
             }
             OutlinedTextField(extra, { extra = it }, Modifier.fillMaxWidth(), label = { Text(tr("Anything else it should know? (optional)")) })
-            Note("Sending, booking and buying follow your rules in Settings → AI permissions; anything else waits for your approval. Reminders pause while it works.")
+            Text(tr("Task details to share"), style = MaterialTheme.typography.titleSmall)
+            Text(app.spillway.design.raw(BriefBuilder.build(item.task, extra)), style = MaterialTheme.typography.bodyMedium)
+            Note("The selected provider receives these details. Reminders pause while the job runs. Review messages and choose the recipient in your messaging app.")
+            if (provider != null && provider.id in settings.disclosureAccepted) {
+                TextButton(onClick = { showDisclosure = true }) { Text(tr("What leaves this phone")) }
+            }
             error?.let { Note(it, color = MaterialTheme.colorScheme.error) }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(bottom = 16.dp)) {
                 Button(

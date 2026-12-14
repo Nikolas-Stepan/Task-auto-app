@@ -6,7 +6,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -77,19 +76,18 @@ fun SettingsScreen(nav: NavController) {
     val calendarPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { resumed++ }
     val uiScope = androidx.compose.runtime.rememberCoroutineScope()
     var backupNote by remember { mutableStateOf("") }
-    var showCode by remember { mutableStateOf(false) }
+    var recovery by remember { mutableStateOf<String?>(null) }
+    var backingUp by remember { mutableStateOf(false) }
+    LifecycleResumeEffect("hide-code") { onPauseOrDispose { recovery = null } }
     var restoreUri by remember { mutableStateOf<Uri?>(null) }
     val restorePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> restoreUri = uri }
-    val smsPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        graph.settings.update { it.copy(smsSendingEnabled = ok) }
-    }
 
     Scaffold(topBar = { BackBar("Settings", nav) }) { pad ->
         Column(Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             // ---------------------------------------------------------------- reminders
             SectionTitle("Reminders")
             Text(tr("Waking hours"), style = MaterialTheme.typography.labelLarge)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { pickStart = true }) { Text(tr("From " + s.reminders.wakingHours.start.format(timeFmt))) }
                 OutlinedButton(onClick = { pickEnd = true }) { Text(tr("Until " + s.reminders.wakingHours.end.format(timeFmt))) }
             }
@@ -162,17 +160,24 @@ fun SettingsScreen(nav: NavController) {
                 Note(graph.backups.lastBackupAt?.let { "Last backup " + Format.whenShort(it, java.time.Instant.now(), java.time.ZoneId.systemDefault()) + ". The newest ${app.spillway.automation.Backups.KEEP} are kept." } ?: "No backup yet.")
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = {
+                OutlinedButton(enabled = !backingUp, onClick = {
+                    backingUp = true
                     uiScope.launch {
-                        backupNote = runCatching { "Saved " + graph.backups.backupNow() }.getOrElse { "Backup failed: " + (it.message ?: "unknown error") }
+                        try {
+                            backupNote = runCatching { "Saved " + graph.backups.backupNow() }
+                                .getOrElse { it.message ?: "Backup failed. Check available storage and try again." }
+                        } finally { backingUp = false }
                     }
-                }) { Text(tr("Back up now")) }
-                OutlinedButton(onClick = { showCode = !showCode }) { Text(tr(if (showCode) "Hide recovery code" else "Show recovery code")) }
+                }) { Text(tr(if (backingUp) "Saving…" else "Back up now")) }
+                OutlinedButton(onClick = {
+                    recovery = if (recovery != null) null else runCatching { graph.backups.recoveryCode() }
+                        .onFailure { backupNote = "Recovery code unavailable. Unlock your phone and try again." }.getOrNull()
+                }) { Text(tr(if (recovery != null) "Hide recovery code" else "Show recovery code")) }
                 OutlinedButton(onClick = { restorePicker.launch(arrayOf("*/*")) }) { Text(tr("Restore…")) }
             }
             if (backupNote.isNotEmpty()) Note(backupNote)
-            if (showCode) {
-                Text(tr(graph.backups.recoveryCode()), style = MaterialTheme.typography.titleMedium)
+            recovery?.let { code ->
+                Text(code, style = MaterialTheme.typography.titleMedium)
                 Note("Write this down somewhere safe. Backups can only be opened with it – on a new phone, or after reinstalling. Nobody, including us, can recover it.", attention = true)
             }
 
@@ -184,7 +189,10 @@ fun SettingsScreen(nav: NavController) {
                 val batteryOk = context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName)
                 val micOk = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
                 StatusRow("Notifications", notifOk, if (notifOk) "On" else "Off – reminders can't be shown.") {
-                    if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    if (android.os.Build.VERSION.SDK_INT >= 33 && !s.onboardingDone && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                        graph.settings.update { it.copy(onboardingDone = true) }
+                        notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
                     else open(context, Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
                 }
                 StatusRow("Exact alarms", exactOk, if (exactOk) "Allowed – reminders fire on time (within about a minute)." else "Not allowed – Android may deliver reminders several minutes late.") {
@@ -192,10 +200,6 @@ fun SettingsScreen(nav: NavController) {
                 }
                 StatusRow("Battery", batteryOk, if (batteryOk) "Unrestricted." else "Optimised – usually fine. If reminders arrive late or not at all, set Spillway to Unrestricted.") {
                     open(context, Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-                }
-                val fullOk = graph.notifier.canUseFullScreen()
-                StatusRow("Full-screen alarms", fullOk, if (fullOk) "Allowed – alarm reminders can fill the screen." else "Off – alarm reminders still ring, but only as a banner.") {
-                    if (Build.VERSION.SDK_INT >= 34) open(context, Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:" + context.packageName)))
                 }
                 StatusRow("Microphone", micOk, if (micOk) "Allowed" else "Asked the first time you record.") {
                     open(context, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName)))
@@ -222,10 +226,6 @@ fun SettingsScreen(nav: NavController) {
             TextButton(onClick = { nav.navigate("providers") }) { Text(tr("AI providers and keys")) }
             TextButton(onClick = { nav.navigate("policies") }) { Text(tr("AI permissions – what it may do without asking")) }
             TextButton(onClick = { nav.navigate(Dest.DISPATCH) }) { Text(tr("All AI jobs (Dispatch)")) }
-            ToggleRow("Allow sending SMS directly (otherwise messages open in your app for you to send)", s.smsSendingEnabled) { v ->
-                if (v && context.checkSelfPermission(Manifest.permission.SEND_SMS) != PackageManager.PERMISSION_GRANTED) smsPermission.launch(Manifest.permission.SEND_SMS)
-                else graph.settings.update { it.copy(smsSendingEnabled = v) }
-            }
             PreferencesEditor()
 
             // ---------------------------------------------------------------- appearance
@@ -235,29 +235,45 @@ fun SettingsScreen(nav: NavController) {
             ToggleRow("High contrast", s.highContrast) { v -> graph.settings.update { it.copy(highContrast = v) } }
             ToggleRow("Reduce motion (also follows the system's animation setting)", s.reduceMotion) { v -> graph.settings.update { it.copy(reduceMotion = v) } }
             Note("Animations follow the system “Remove animations” setting.")
-            Text(tr("Spillway – everything runs on this phone. No account, no server."), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 24.dp))
+            SectionTitle("Spillway " + app.spillway.BuildConfig.VERSION_NAME)
+            Note("No account required. AI providers are optional.")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = { open(context, Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Nikolas-Stepan/Task-auto-app/blob/HEAD/PRIVACY.md"))) }) { Text(tr("Privacy policy")) }
+                TextButton(onClick = { open(context, Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Nikolas-Stepan/Task-auto-app/releases"))) }) { Text(tr("Releases")) }
+            }
         }
     }
 
     restoreUri?.let { uri ->
         var code by remember(uri) { mutableStateOf("") }
         var busy by remember(uri) { mutableStateOf(false) }
+        var restoreError by remember(uri) { mutableStateOf<String?>(null) }
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { if (!busy) restoreUri = null },
             title = { Text(tr("Restore this backup?")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(tr("Slips in the backup are added back; anything with the same id is replaced. Nothing here is deleted."))
-                    OutlinedTextField(code, { code = it }, label = { Text(tr("Recovery code")) }, singleLine = true)
+                    OutlinedTextField(
+                        code, { code = it; restoreError = null }, enabled = !busy, label = { Text(tr("Recovery code")) }, singleLine = true,
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password),
+                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                    )
+                    restoreError?.let { Note(it, attention = true) }
                 }
             },
             confirmButton = {
                 TextButton(enabled = !busy && code.isNotBlank(), onClick = {
                     busy = true
                     uiScope.launch {
-                        backupNote = runCatching { "Restored ${graph.backups.restore(uri, code)} slips" }.getOrElse { it.message ?: "Couldn't restore that file" }
-                        graph.tick()
-                        restoreUri = null
+                        runCatching { graph.backups.restore(uri, code) }
+                            .onSuccess {
+                                backupNote = "Restored $it slips"
+                                graph.tick()
+                                restoreUri = null
+                            }
+                            .onFailure { restoreError = "Could not restore. Check the recovery code and backup file, then try again." }
+                        busy = false
                     }
                 }) { Text(tr(if (busy) "Restoring…" else "Restore")) }
             },
@@ -277,7 +293,7 @@ fun alertLabel(a: AlertStyle): String = when (a) {
 
 const val alertExplainer = "Notification: an ordinary notice, grouped and rate-limited. " +
     "Pop-up: drops down over whatever you're doing, with sound and all four buttons, every time. " +
-    "Alarm: rings on the alarm volume and fills the screen (also when locked) until you answer; after the ring time it stays as a silent notice. " +
+    "Alarm: rings on the alarm volume. Tap the notification to open it. " +
     "A task can override this in its reminder settings. Do Not Disturb still applies unless you allow Spillway in it."
 
 private fun setWaking(graph: app.spillway.AppGraph, start: LocalTime?, end: LocalTime?) {

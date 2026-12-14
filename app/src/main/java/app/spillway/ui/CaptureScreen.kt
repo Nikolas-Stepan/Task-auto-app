@@ -3,7 +3,10 @@ package app.spillway.ui
 import app.spillway.design.raw
 import app.spillway.design.tr
 import android.Manifest
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.foundation.layout.navigationBarsPadding
+import app.spillway.design.components.RelayTopBar
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -34,6 +37,8 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
@@ -58,20 +63,28 @@ import kotlinx.coroutines.delay
  * Typing is always available, so capture works with no speech model installed.
  */
 @Composable
-fun CaptureScreen(nav: NavController, vm: CaptureViewModel, autoStart: Boolean) {
+fun CaptureScreen(nav: NavController, vm: CaptureViewModel, autoStart: Boolean, dictate: Boolean = autoStart) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val level by vm.audio.level.collectAsStateWithLifecycle()
     val currentLevel by rememberUpdatedState(level)
     var askedAuto by rememberSaveable { mutableStateOf(false) }
     var permissionDenied by remember { mutableStateOf(false) }
-    var typing by rememberSaveable { mutableStateOf(false) }
+    var typing by rememberSaveable { mutableStateOf(!dictate || ui.transcript.isNotBlank()) }
+    val speechAvailable = vm.speechEngineReady() || vm.systemRecognizerAvailable()
+    fun leave() {
+        vm.cancel()
+        nav.popBackStack()
+    }
+    BackHandler { leave() }
     val haptics = Relay.haptics
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         permissionDenied = !granted
-        if (granted && vm.startRecording()) haptics.confirm()
+        if (granted && vm.startRecording()) haptics.confirm() else typing = true
     }
     fun record() {
-        if (vm.audio.hasPermission()) { if (vm.startRecording()) haptics.confirm() } else permission.launch(Manifest.permission.RECORD_AUDIO)
+        if (!speechAvailable) { typing = true; return }
+        if (vm.audio.hasPermission()) { if (vm.startRecording()) haptics.confirm() else typing = true }
+        else permission.launch(Manifest.permission.RECORD_AUDIO)
     }
     fun stop() { haptics.tick(); vm.stopRecording() }
 
@@ -88,8 +101,13 @@ fun CaptureScreen(nav: NavController, vm: CaptureViewModel, autoStart: Boolean) 
             delay(50)
         }
     }
-    LaunchedEffect(autoStart) {
-        if (autoStart && !askedAuto && ui.phase == CapturePhase.IDLE) { askedAuto = true; record() }
+    LaunchedEffect(autoStart, dictate) {
+        if (dictate && !speechAvailable) typing = true
+        if (autoStart && !askedAuto && ui.phase == CapturePhase.IDLE) {
+            askedAuto = true
+            if (vm.audio.hasPermission() && speechAvailable) record()
+            else if (!speechAvailable) typing = true
+        }
     }
 
     val deck = when (ui.phase) {
@@ -105,15 +123,16 @@ fun CaptureScreen(nav: NavController, vm: CaptureViewModel, autoStart: Boolean) 
     }
     val hasText = ui.transcript.isNotBlank()
 
-    Column(Modifier.fillMaxSize().imePadding()) {
-        BackBar("Incoming dispatch", nav) {
-            if (ui.phase != CapturePhase.IDLE || hasText) RelayButton("Start over", { vm.reset(); typing = false; elapsed = 0; levels.clear() }, kind = ButtonKind.QUIET)
+    val editing = deck == DeckState.READY && (hasText || typing)
+    Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
+        RelayTopBar("Incoming dispatch", onBack = ::leave) {
+            if (ui.phase != CapturePhase.IDLE || hasText) RelayButton("Start over", { vm.reset(); typing = !dictate; elapsed = 0; levels.clear() }, kind = ButtonKind.QUIET)
         }
         Column(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Grid.gutter, vertical = Grid.x3),
             verticalArrangement = Arrangement.spacedBy(Grid.x4),
         ) {
-            DictationDeck(
+            if (!editing) DictationDeck(
                 state = deck, elapsedMs = elapsed, levels = levels, status = status,
                 onRecord = { typing = false; record() }, onStop = ::stop,
                 engine = engineLine(vm, ui.usingSystemRecognizer, ui.sttEngine),
@@ -131,21 +150,30 @@ fun CaptureScreen(nav: NavController, vm: CaptureViewModel, autoStart: Boolean) 
             if (ui.phase == CapturePhase.EXTRACTING) MonoText("Nothing is filed until you check the slips.")
             if (permissionDenied) Notice("Microphone access was denied. You can type instead, or allow it in system settings.", tone = Tone.SIGNAL, title = "Microphone")
 
-            if (deck == DeckState.READY && (hasText || typing)) {
+            if (editing) {
                 TranscriptEditor(
-                    ui.transcript, vm::editTranscript,
-                    label = when { ui.sttEngine != null -> "Transcript"; else -> "Dictate by typing" },
+                    ui.captureId, ui.transcript, vm::editTranscript,
+                    label = if (ui.sttEngine != null) "Transcript" else "Write what's on your mind",
                     autoFocus = typing && !hasText,
                 )
+                if (!speechAvailable && dictate) {
+                    Note("No speech model – type, or install Whisper in Settings")
+                    RelayButton("Models", { nav.navigate("models") }, kind = ButtonKind.QUIET)
+                }
                 ui.sttEngine?.let { MonoText("Heard with $it. Correct anything it got wrong – the original is kept in Archive.") }
             }
             ui.message?.let { Notice(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, tone = Tone.SIGNAL) }
         }
         // Outside the scrolling area, so the keyboard never covers Make slips.
-        if (deck == DeckState.READY && (hasText || typing)) {
+        if (editing) {
             SlipActions(Modifier.padding(horizontal = Grid.gutter, vertical = Grid.x2)) {
-                RelayButton("Make slips", { vm.extract { nav.navigate("review") } }, enabled = hasText, icon = RelayIcons.Receipt)
-                RelayButton("Record again", { vm.reset(); elapsed = 0; record() }, kind = ButtonKind.SECONDARY, icon = RelayIcons.Mic)
+                if (ui.phase == CapturePhase.REVIEW) {
+                    RelayButton("Review slips", { nav.navigate("review") }, Modifier.weight(1f), icon = RelayIcons.Receipt)
+                } else {
+                    RelayButton("Make slips", { vm.extract { nav.navigate("review") } }, Modifier.weight(1f), enabled = hasText, icon = RelayIcons.Receipt)
+                    if (hasText) RelayButton("Keep as one", { vm.keepAsOne { nav.navigate("review") } }, kind = ButtonKind.SECONDARY)
+                }
+                if (!hasText && speechAvailable) RelayButton("Dictate", { typing = false; record() }, kind = ButtonKind.SECONDARY, icon = RelayIcons.Mic)
             }
         }
     }
@@ -160,27 +188,23 @@ private fun engineLine(vm: CaptureViewModel, system: Boolean, used: String?): St
 }
 
 @Composable
-private fun TranscriptEditor(text: String, onChange: (String) -> Unit, label: String, autoFocus: Boolean) {
+private fun TranscriptEditor(captureId: String, text: String, onChange: (String) -> Unit, label: String, autoFocus: Boolean) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(autoFocus) { if (autoFocus) runCatching { focus.requestFocus() } }
     val c = Relay.colors
-    // The field keeps its own copy of the text: fed straight from the view model's flow, fast typing loses or
-    // reorders characters. Changes from outside (a new transcript, Start over) are copied in.
-    var value by remember { mutableStateOf(text) }
-    // The flow echoes what was typed a frame or more late. An echo of something typed here is not a change
-    // from outside; copying it back would wipe the characters typed since.
-    val sent = remember { ArrayDeque<String>() }
-    LaunchedEffect(text) {
-        when {
-            text == value -> sent.clear()
-            text in sent -> Unit
-            else -> { sent.clear(); value = text }
-        }
-    }
+    // Compose must receive the latest IME edit synchronously, including its cursor and composing range.
+    // A collected Flow may skip frames. Never feed an older emission back into the active editor.
+    // A reset or a new share gets a new captureId. Recording removes this editor from composition.
+    var value by remember(captureId) { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
     Column(verticalArrangement = Arrangement.spacedBy(Grid.x1)) {
         MonoLabel(label)
         OutlinedTextField(
-            value, { value = it; sent.addLast(it); if (sent.size > 64) sent.removeFirst(); onChange(it) }, Modifier.fillMaxWidth().heightIn(min = 160.dp).focusRequester(focus).semantics { contentDescription = label },
+            value, { edit ->
+                val changed = edit.text != value.text
+                value = edit
+                if (changed) onChange(edit.text)
+            },
+            Modifier.fillMaxWidth().heightIn(min = 160.dp).focusRequester(focus).semantics { contentDescription = tr(label) },
             textStyle = Relay.type.body, shape = Radii.slip,
             colors = OutlinedTextFieldDefaults.colors(
                 focusedContainerColor = c.paperRaised, unfocusedContainerColor = c.paperRaised,

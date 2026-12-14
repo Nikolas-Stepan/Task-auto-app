@@ -27,6 +27,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.spillway.core.extract.DraftTask
 import app.spillway.core.model.Category
+import app.spillway.core.model.CheckItem
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.runtime.LaunchedEffect
 import app.spillway.core.model.Clarification
 import app.spillway.core.model.Deadline
 import app.spillway.core.model.Frequency
@@ -56,23 +61,26 @@ data class TaskFields(
     val people: List<Sourced<String>>,
     val purchase: Sourced<Purchase>?,
     val clarifications: List<Clarification>,
+    val checklist: List<CheckItem>,
 )
 
 fun DraftTask.fields() = TaskFields(
     title, notes, deadline, recurrence, recurrenceUnspecified, category,
     reminder?.let { r -> alert?.let { r.copy(alert = it) } ?: r }, // a spoken "set an alarm" shows in the editor
-    people, purchase, clarifications,
+    people, purchase, clarifications, checklist,
 )
 fun DraftTask.withFields(f: TaskFields) = copy(
-    alert = f.reminder?.alert ?: alert,
+    alert = if (f.reminder != null) f.reminder.alert else alert,
     title = f.title, notes = f.notes, deadline = f.deadline, recurrence = f.recurrence, recurrenceUnspecified = f.recurrenceUnspecified,
     category = f.category, reminder = f.reminder, people = f.people, purchase = f.purchase, clarifications = f.clarifications,
+    checklist = f.checklist.filter { it.text.isNotBlank() },
     needsClarification = f.clarifications.any { it.answer == null },
 )
-fun Task.fields() = TaskFields(title, notes, deadline, recurrence, recurrenceUnspecified, category, reminder, people, purchase, clarifications)
+fun Task.fields() = TaskFields(title, notes, deadline, recurrence, recurrenceUnspecified, category, reminder, people, purchase, clarifications, checklist)
 fun Task.withFields(f: TaskFields) = copy(
     title = f.title, notes = f.notes, deadline = f.deadline, recurrence = f.recurrence, recurrenceUnspecified = f.recurrenceUnspecified,
     category = f.category ?: category, reminder = f.reminder ?: reminder, people = f.people, purchase = f.purchase, clarifications = f.clarifications,
+    checklist = f.checklist.filter { it.text.isNotBlank() },
 )
 
 private fun <T> edited(v: T, evidence: String? = null) = Sourced(v, Provenance.USER_EDITED, evidence)
@@ -91,6 +99,37 @@ fun TaskFieldsEditor(f: TaskFields, onChange: (TaskFields) -> Unit, defaultPolic
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         OutlinedTextField(f.title, { onChange(f.copy(title = it)) }, Modifier.fillMaxWidth(), label = { Text(tr("Task")) }, singleLine = true)
         OutlinedTextField(f.notes.orEmpty(), { onChange(f.copy(notes = it.ifBlank { null })) }, Modifier.fillMaxWidth(), label = { Text(tr("Notes")) })
+
+        // Preserve the checked state when renaming an item. Blank rows never reach storage.
+        val nextItem = remember { FocusRequester() }
+        var focusNewItem by remember { mutableStateOf(false) }
+        f.checklist.forEachIndexed { index, item ->
+            val field = if (index == f.checklist.lastIndex) Modifier.focusRequester(nextItem) else Modifier
+            OutlinedTextField(
+                item.text,
+                { text ->
+                    val updated = f.checklist.toMutableList()
+                    updated[index] = item.copy(text = text)
+                    onChange(f.copy(checklist = updated))
+                },
+                Modifier.fillMaxWidth().then(field),
+                label = { Text(tr("Item") + " " + (index + 1)) },
+                singleLine = true,
+                trailingIcon = {
+                    IconButton(onClick = { onChange(f.copy(checklist = f.checklist.toMutableList().apply { removeAt(index) })) }) {
+                        Icon(Icons.Outlined.Close, tr("Remove") + " " + item.text.ifBlank { (index + 1).toString() })
+                    }
+                },
+            )
+        }
+        TextButton(onClick = {
+            focusNewItem = true
+            onChange(f.copy(checklist = f.checklist + CheckItem("")))
+        }) { Text(tr("Add checklist item")) }
+        LaunchedEffect(f.checklist.size) {
+            if (focusNewItem && f.checklist.isNotEmpty()) nextItem.requestFocus()
+            focusNewItem = false
+        }
 
         // Deadline
         EditorRow("Due", f.deadline?.provenance) {

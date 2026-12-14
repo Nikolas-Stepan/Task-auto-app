@@ -10,16 +10,16 @@ object PrivacyDisclosure {
     fun build(provider: ProviderConfig, policy: AgentPolicy, searchProvider: String?): List<Section> {
         val vendor = provider.vendor()
         val leaves = mutableListOf(
-            "The task title, its notes and the original words you spoke for it.",
+            "The selected task details shown before forwarding, including any notes, open checklist items and extra instructions.",
             "Your answers to the AI's questions while the job runs.",
             "Results of tools the AI uses (web pages it reads, calendar free/busy you allow, drafts it writes).",
         )
         if (policy.calendar != CalendarMode.OFF) leaves += "Calendar events in the date range the AI asks for (titles and times), only for jobs that need them."
-        leaves += "Contact names and addresses only when a job sends or drafts a message to that person."
+        leaves += "Names and addresses you include in task details or replies. Spillway does not read your contacts."
         val never = listOf(
             "Your API keys (they are sent only as an authentication header to $vendor, never inside a prompt).",
-            "Card numbers, passwords or gift-card redemption codes – these are removed from prompts and logs.",
-            "Your other tasks, your voice recordings, or your full contact list.",
+            "Your recovery code and saved provider keys are kept out of the brief. Never type passwords, card numbers or codes in a task or reply.",
+            "Your microphone recordings and unrelated captures.",
         )
         val where = buildList {
             add("${provider.displayName} – $vendor, model ${provider.model}. Billing: ${provider.billingLabel}.")
@@ -33,7 +33,7 @@ object PrivacyDisclosure {
             Section("Where it goes", where),
             Section("What never leaves", never),
             Section("What stays in your control", listOf(
-                "Sending, booking and buying follow your per-connection rules; anything outside them waits for your approval with the exact details.",
+                "You review messages in your messaging app and finish purchases with the seller. Calendar actions follow your permissions.",
                 "Nothing switches to a different paid provider without you choosing it.",
                 "Spillway has no server of its own: jobs run on this phone and talk to the provider directly.",
             )),

@@ -39,6 +39,7 @@ class ShareActivity : Activity() {
             if (text.isBlank()) {
                 Toast.makeText(this@ShareActivity, "Nothing readable to file there", Toast.LENGTH_SHORT).show()
             } else {
+                if (text.length > MAX_CHARS) Toast.makeText(this@ShareActivity, "Using the first $MAX_CHARS characters", Toast.LENGTH_LONG).show()
                 startActivity(
                     Intent(this@ShareActivity, MainActivity::class.java)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
@@ -55,7 +56,7 @@ class ShareActivity : Activity() {
         val parts = mutableListOf<String>()
         intent.getStringExtra(Intent.EXTRA_SUBJECT)?.takeIf { it.isNotBlank() }?.let(parts::add)
         intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.takeIf { it.isNotBlank() }?.let { t -> if (t !in parts) parts += t }
-        for (uri in images(intent)) recognise(uri)?.takeIf { it.isNotBlank() }?.let(parts::add)
+        for (uri in images(intent).filter { it.scheme == "content" }) recognise(uri)?.takeIf { it.isNotBlank() }?.let(parts::add)
         return parts.joinToString("\n")
     }
 

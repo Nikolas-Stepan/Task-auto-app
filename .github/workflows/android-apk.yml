@@ -1,53 +1,73 @@
-# Builds an installable debug APK (arm64, with the on-device Whisper/Qwen runtime) on GitHub's servers.
-#
-# Cost guards – this repository is private, so runs use the account's included Actions allowance:
-#  - one standard Linux runner (the cheapest kind), never macOS/Windows/larger runners;
-#  - hard 45-minute cap per run; a newer run cancels a still-running older one;
-#  - runs only when started by hand (workflow_dispatch), never on push;
-#  - no zipped artifact is stored; the APK goes to a single "Latest APK" release that is replaced on every
-#    build (release files are not billed), so it can be downloaded straight from a phone.
-name: Android APK
+name: Android
 
 on:
-  # Manual only: start it from the Actions tab ("Run workflow"), or ask Claude to start it.
-  # Pushes never build automatically, to save the included Actions allowance.
+  push:
+    branches: [main, "codex/**"]
+    paths:
+      - "app/**"
+      - "core/**"
+      - "design/**"
+      - "shared/**"
+      - "**/*.gradle.kts"
+      - "gradle/**"
+      - "gradle.properties"
+      - ".github/workflows/android-apk.yml"
+  pull_request:
+    paths:
+      - "app/**"
+      - "core/**"
+      - "design/**"
+      - "shared/**"
+      - "**/*.gradle.kts"
+      - "gradle/**"
+      - "gradle.properties"
+      - ".github/workflows/android-apk.yml"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
-  group: android-apk-${{ github.ref }}
+  group: android-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-permissions:
-  contents: write   # needed only to replace the "Latest APK" release
-
 jobs:
-  apk:
+  checks:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
-
       - uses: gradle/actions/setup-gradle@v4
+      - name: Test, lint, and build
+        run: ./gradlew -Pspillway.native=false :core:test :app:lintDebug :app:assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-test-results
+          path: |
+            core/build/test-results/test/
+            app/build/reports/lint-results-debug.html
+          retention-days: 7
 
-      - name: Build debug APK
-        run: ./gradlew :app:assembleDebug --stacktrace --no-daemon
-
-      - name: List native libraries and size
-        run: |
-          ls -la app/build/outputs/apk/debug/
-          unzip -l app/build/outputs/apk/debug/*.apk | grep -E "lib/.*\.so$|res/font/" || true
-
-      - name: Publish to the "Latest APK" release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          cp app/build/outputs/apk/debug/app-debug.apk spillway-debug.apk
-          gh release delete apk-latest --yes --cleanup-tag || true
-          gh release create apk-latest spillway-debug.apk --target "$GITHUB_SHA" --prerelease \
-            --title "Latest APK" \
-            --notes "Debug build of commit ${GITHUB_SHA::7}. Tap spillway-debug.apk below to download, then open it to install."
+  native-debug:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build ARM64 debug APK
+        run: ./gradlew :app:assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: spillway-android-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 7

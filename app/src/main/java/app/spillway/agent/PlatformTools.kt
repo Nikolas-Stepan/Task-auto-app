@@ -1,17 +1,10 @@
 package app.spillway.agent
 
 import android.Manifest
-import android.app.Activity
-import android.app.PendingIntent
-import android.content.BroadcastReceiver
 import android.content.ContentValues
 import android.content.Context
-import android.content.Intent
-import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.provider.CalendarContract
-import android.provider.ContactsContract
-import android.telephony.SmsManager
 import app.spillway.core.agent.ActionStatus
 import app.spillway.core.agent.AgentTool
 import app.spillway.core.agent.EvidenceKind
@@ -24,8 +17,6 @@ import app.spillway.core.agent.tools.optStr
 import app.spillway.core.agent.tools.prop
 import app.spillway.core.agent.tools.schema
 import app.spillway.core.agent.tools.str
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonObject
 import java.io.IOException
 import java.time.LocalDateTime
@@ -128,37 +119,12 @@ class CreateCalendarEventTool(private val context: Context) : AgentTool {
     }
 }
 
-class FindContactTool(private val context: Context) : AgentTool {
-    override val spec = ToolSpec("find_contact", "Look up a person in the user's contacts by name. Returns phone numbers and e-mail addresses.",
-        schema(listOf("name")) { prop("name", "string", "Name as the user said it, e.g. 'Mum' or 'Anna'") })
-    override val sideEffect = false
-    override suspend fun propose(args: JsonObject): ProposedAction? = null
-    override suspend fun execute(args: JsonObject, idempotencyKey: String, ctx: ToolContext): ToolOutcome {
-        if (!context.granted(Manifest.permission.READ_CONTACTS)) return ToolOutcome(ActionStatus.FAILED, "Contacts permission is not granted. Ask the user for the number or address.")
-        val q = args.str("name")
-        val out = mutableListOf<String>()
-        context.contentResolver.query(
-            ContactsContract.Data.CONTENT_URI,
-            arrayOf(ContactsContract.Data.DISPLAY_NAME, ContactsContract.Data.MIMETYPE, ContactsContract.Data.DATA1),
-            "${ContactsContract.Data.DISPLAY_NAME} LIKE ? AND ${ContactsContract.Data.MIMETYPE} IN (?, ?)",
-            arrayOf("%$q%", ContactsContract.CommonDataKinds.Phone.CONTENT_ITEM_TYPE, ContactsContract.CommonDataKinds.Email.CONTENT_ITEM_TYPE), null,
-        )?.use { c ->
-            while (c.moveToNext() && out.size < 12) {
-                val kind = if (c.getString(1) == ContactsContract.CommonDataKinds.Phone.CONTENT_ITEM_TYPE) "phone" else "email"
-                out += "${c.getString(0)} – $kind ${c.getString(2)}"
-            }
-        }
-        return ToolOutcome(ActionStatus.SUCCEEDED, if (out.isEmpty()) "No contact matches \"$q\". Ask the user." else out.joinToString("\n") +
-            if (out.map { it.substringBefore(" – ") }.distinct().size > 1) "\nSeveral people match – ask the user which one." else "")
-    }
-}
-
 /** Writes a message draft. Nothing is sent. */
 class DraftMessageTool : AgentTool {
     override val spec = ToolSpec("draft_message", "Prepare a message draft for the user to review. Does NOT send anything.",
         schema(listOf("channel", "recipient_name", "address", "body")) {
             prop("channel", "string", "sms, email or whatsapp"); prop("recipient_name", "string", "Who it is for")
-            prop("address", "string", "Phone number or e-mail"); prop("body", "string", "Message text")
+            prop("address", "string", "Only an address provided by the user. Leave empty to let them choose the recipient in their messaging app."); prop("body", "string", "Message text")
         })
     override val sideEffect = false
     override suspend fun propose(args: JsonObject): ProposedAction? = null
@@ -176,7 +142,7 @@ class HandOffMessageTool : AgentTool {
     override val spec = ToolSpec("hand_off_message", "Open the user's messaging app with the message filled in, for them to send. Use when direct sending isn't available.",
         schema(listOf("channel", "recipient_name", "address", "body")) {
             prop("channel", "string", "sms, email or whatsapp"); prop("recipient_name", "string", "Who it is for")
-            prop("address", "string", "Phone number or e-mail"); prop("body", "string", "Message text")
+            prop("address", "string", "Only an address provided by the user. Leave empty to let them choose the recipient in their messaging app."); prop("body", "string", "Message text")
         })
     override val sideEffect = true
     override suspend fun propose(args: JsonObject): ProposedAction? = null // the user is the one who sends
@@ -187,45 +153,3 @@ class HandOffMessageTool : AgentTool {
         evidenceIfConfirmed = EvidenceKind.MESSAGE_SENT_USER_CONFIRMED,
     )
 }
-
-/**
- * Direct SMS (optional, off by default). Success means Android reported the message as sent to the
- * carrier (RESULT_OK on the sent intent); if that report never arrives the result is UNKNOWN and the user is asked.
- */
-class SendSmsTool(private val context: Context) : AgentTool {
-    override val spec = ToolSpec("send_sms", "Send an SMS from the user's phone.", schema(listOf("name", "number", "body")) {
-        prop("name", "string", "Recipient name"); prop("number", "string", "Phone number in international format"); prop("body", "string", "Message text")
-    })
-    override val sideEffect = true
-    override suspend fun propose(args: JsonObject) = ProposedAction.SendMessage("SMS", args.str("name"), args.str("number"), args.str("body"))
-
-    override suspend fun execute(args: JsonObject, idempotencyKey: String, ctx: ToolContext): ToolOutcome {
-        if (!context.granted(Manifest.permission.SEND_SMS)) return ToolOutcome(ActionStatus.FAILED, "SMS permission is not granted. Use hand_off_message instead.")
-        val sms = context.getSystemService(SmsManager::class.java)
-        val parts = sms.divideMessage(args.str("body"))
-        val action = "app.spillway.SMS_SENT.$idempotencyKey"
-        val results = CompletableDeferred<Int>()
-        var remaining = parts.size
-        var failure: Int? = null
-        val receiver = object : BroadcastReceiver() {
-            override fun onReceive(c: Context, i: Intent) {
-                if (resultCode != Activity.RESULT_OK) failure = resultCode
-                if (--remaining == 0) results.complete(failure ?: Activity.RESULT_OK)
-            }
-        }
-        context.registerReceiver(receiver, IntentFilter(action), Context.RECEIVER_NOT_EXPORTED)
-        try {
-            val sent = ArrayList(parts.indices.map { PendingIntent.getBroadcast(context, it, Intent(action).setPackage(context.packageName), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_ONE_SHOT) })
-            sms.sendMultipartTextMessage(args.str("number"), null, parts, sent, null)
-            val code = try { withTimeout(90_000) { results.await() } } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
-                throw IOException("No sent confirmation from the phone within 90 s")
-            }
-            return if (code == Activity.RESULT_OK) ToolOutcome(ActionStatus.SUCCEEDED, "SMS sent (Android confirmed hand-off to the carrier).",
-                externalRef = "sms:${idempotencyKey.takeLast(12)}", evidence = EvidenceKind.MESSAGE_SENT_CONFIRMED, userNote = "SMS sent to ${args.str("name")}")
-            else ToolOutcome(ActionStatus.FAILED, "SMS failed (code $code). Nothing was sent.")
-        } finally {
-            context.unregisterReceiver(receiver)
-        }
-    }
-}
-

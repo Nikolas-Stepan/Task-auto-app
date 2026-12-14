@@ -123,13 +123,7 @@ The task is marked done only for a verified result. Otherwise it comes back to y
    "Plan ready, calendar updated".
 
 **"Text Anna that I'll be 10 minutes late"**: message.
-- `find_contact("Anna")`. If there are two Annas, the AI is instructed to `ask_user` rather than guess.
-- With direct SMS off (the default): `hand_off_message` opens your Messages app with the text filled in. You press
-  send, then answer "Did you send it?" in Spillway. Yes gives "Message sent (you confirmed)". No gives an honest
-  failure.
-- With direct SMS on: an approval card shows the exact recipient number and text, then `send_sms`. It counts as
-  sent only when Android reports the SMS as sent. If that report never arrives, the result is UNKNOWN and you're
-  asked. It is never re-sent automatically.
+- Spillway prepares a message using the task details. Open your messaging app to review the draft, choose a recipient if needed, and send it. Confirm the result back in Spillway.
 - If only `draft_message` ran, the result reads **"Draft prepared – not sent"**.
 
 **"Order two €20 gift cards for the team"**: purchase.
@@ -147,8 +141,6 @@ The task is marked done only for a verified result. Otherwise it comes back to y
 - Keys go only into the auth header. They're never in prompts, job JSON, the ledger or logs.
 - `android:allowBackup="false"`, so keys and jobs aren't included in cloud backups.
 
-## Play Store note
+## What is shared
 
-`SEND_SMS` is a restricted permission on Google Play: only default SMS apps, or approved exceptions, may request
-it. For a personal debug or release APK this doesn't matter. For a Play release, remove `SEND_SMS` and the
-`send_sms` tool; hand-off still works.
+Before starting a job, review the task details and the selected provider in the forwarding screen. The source capture may contain multiple tasks and stays on the device. Spillway leaves address selection to you or your messaging app. See the [privacy policy](../PRIVACY.md).

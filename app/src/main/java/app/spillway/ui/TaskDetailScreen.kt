@@ -168,8 +168,10 @@ fun TaskDetailScreen(nav: NavController, occurrenceId: String, openIntent: Strin
                                 scope.launch {
                                     val (msg, done) = graph.tasks.toggleCheck(task.id, i) ?: return@launch
                                     val undo = done?.undo
-                                    if (undo == null) snackbar.showSnackbar(msg)
-                                    else if (snackbar.showSnackbar(msg, actionLabel = tr("Undo"), duration = androidx.compose.material3.SnackbarDuration.Long) == androidx.compose.material3.SnackbarResult.ActionPerformed)
+                                    snackbar.currentSnackbarData?.dismiss()
+                                    if (done != null) graph.notifier.cancelTask(done.occurrence.id)
+                                    if (undo == null) snackbar.showSnackbar(tr(msg))
+                                    else if (snackbar.showSnackbar(tr(msg), actionLabel = tr("Undo"), duration = androidx.compose.material3.SnackbarDuration.Long) == androidx.compose.material3.SnackbarResult.ActionPerformed)
                                         graph.tasks.act(done.occurrence.id, undo)
                                 }
                             }.padding(vertical = Grid.x1),

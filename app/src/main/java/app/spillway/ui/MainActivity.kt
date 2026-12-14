@@ -1,15 +1,19 @@
 package app.spillway.ui
 
-import android.Manifest
 import android.content.Intent
-import android.content.pm.PackageManager
+import android.net.Uri
+import app.spillway.design.tr
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import android.graphics.Color as AndroidColor
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -63,13 +67,14 @@ object Dest {
     const val DISPATCH = "dispatch"
     const val ARCHIVE = "archive"
     val primary = setOf(DESK, SCHEDULE, DISPATCH, ARCHIVE)
-    fun capture(auto: Boolean = true) = "capture?auto=$auto"
-    fun occurrence(id: String, intent: String? = null) = "occ/$id" + (intent?.let { "?intent=$it" } ?: "")
-    fun job(id: String) = "job/$id"
+    fun capture(auto: Boolean = false, dictate: Boolean = auto) = "capture?auto=$auto&dictate=$dictate"
+    fun occurrence(id: String, intent: String? = null) = "occ/" + Uri.encode(id) + (intent?.let { "?intent=" + Uri.encode(it) } ?: "")
+    fun job(id: String) = "job/" + Uri.encode(id)
 }
 
 /** Shell-level signals screens can raise, e.g. "a slip was just forwarded" (pulses Dispatch). */
 class ShellSignals {
+    val filingMessage = MutableStateFlow<String?>(null)
     val dispatchPulse = mutableIntStateOf(0)
     fun forwarded() { dispatchPulse.intValue++ }
 }
@@ -86,17 +91,12 @@ fun NavController.goPrimary(route: String) = navigate(route) {
 class MainActivity : ComponentActivity() {
     private val deeplink = MutableStateFlow<Deeplink?>(null)
     private val captureVm: CaptureViewModel by viewModels()
-    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         handle(intent)
         val graph = SpillwayApp.graph(this)
-        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED && !graph.settings.current.onboardingDone) {
-            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-            graph.settings.update { it.copy(onboardingDone = true) }
-        }
         setContent {
             val settings by graph.settings.flow.collectAsStateWithLifecycle()
             val dark = isDark(settings.theme)
@@ -116,14 +116,41 @@ class MainActivity : ComponentActivity() {
         val graph = LocalGraph.current
         val nav = rememberNavController()
         val link by deeplink.collectAsStateWithLifecycle()
+        var incoming by remember { mutableStateOf<String?>(null) }
+        fun openShared(text: String) {
+            captureVm.reset()
+            captureVm.editTranscript(text)
+            // A replaced draft must not leave an obsolete review screen on the back stack.
+            nav.navigate(Dest.capture(false)) {
+                popUpTo(Dest.DESK)
+                launchSingleTop = true
+            }
+        }
+        incoming?.let { text ->
+            AlertDialog(
+                onDismissRequest = { incoming = null },
+                title = { Text(tr("Replace your current draft?")) },
+                text = { Text(tr("Your unsaved changes will be lost.")) },
+                confirmButton = { TextButton(onClick = { incoming = null; openShared(text) }) { Text(tr("Replace")) } },
+                dismissButton = { TextButton(onClick = { incoming = null }) { Text(tr("Cancel")) } },
+            )
+        }
         LaunchedEffect(link) {
             when (val l = link) {
-                Deeplink.Capture -> nav.navigate(Dest.capture(true))
+                Deeplink.Capture -> if (captureVm.ui.value.phase !in listOf(CapturePhase.RECORDING, CapturePhase.TRANSCRIBING, CapturePhase.EXTRACTING, CapturePhase.SAVED, CapturePhase.REVIEW)) {
+                    nav.navigate(Dest.capture(auto = false, dictate = true)) { launchSingleTop = true }
+                } else if (captureVm.ui.value.phase == CapturePhase.REVIEW && nav.currentDestination?.route != "review") {
+                    nav.navigate("review")
+                }
                 is Deeplink.Occurrence -> nav.navigate(Dest.occurrence(l.id, l.intent))
                 is Deeplink.Shared -> {
-                    // Shared words open in the capture screen for a look first; "Make slips" files them.
-                    captureVm.reset(); captureVm.editTranscript(l.text)
-                    nav.navigate(Dest.capture(false))
+                    val capture = captureVm.ui.value
+                    when {
+                        capture.phase == CapturePhase.SAVED -> android.widget.Toast.makeText(this@MainActivity, tr("Saving…"), android.widget.Toast.LENGTH_SHORT).show()
+                        capture.transcript.isNotBlank() || capture.drafts.isNotEmpty() || capture.phase == CapturePhase.RECORDING ||
+                            capture.phase == CapturePhase.TRANSCRIBING -> incoming = l.text
+                        else -> openShared(l.text)
+                    }
                 }
                 is Deeplink.Job -> nav.navigate(Dest.job(l.id))
                 Deeplink.Queue -> nav.goPrimary(Dest.DESK)
@@ -152,7 +179,7 @@ class MainActivity : ComponentActivity() {
                     ),
                     selected = route ?: Dest.DESK,
                     onSelect = { nav.goPrimary(it) },
-                    onCapture = { nav.navigate(Dest.capture(true)) },
+                    onCapture = { nav.navigate(Dest.capture(true)) { launchSingleTop = true } },
                     captureLabel = "Capture a dispatch",
                 )
             },
@@ -162,18 +189,22 @@ class MainActivity : ComponentActivity() {
                 modifier = Modifier.padding(pad).consumeWindowInsets(pad).fillMaxWidth()
                     .wrapContentWidth(androidx.compose.ui.Alignment.CenterHorizontally).widthIn(max = 720.dp),
             ) {
-                composable(Dest.DESK) { DeskScreen(nav) }
+                composable(Dest.DESK) { DeskScreen(nav) { deeplink.value = Deeplink.Shared(it) } }
                 composable(Dest.SCHEDULE) { ScheduleScreen(nav) }
                 composable(Dest.DISPATCH) { DispatchScreen(nav) }
                 composable(Dest.ARCHIVE) { ArchiveScreen(nav) }
-                composable("capture?auto={auto}", arguments = listOf(navArgument("auto") { type = NavType.BoolType; defaultValue = false })) {
-                    CaptureScreen(nav, captureVm, autoStart = it.arguments?.getBoolean("auto") == true)
+                composable("capture?auto={auto}&dictate={dictate}", arguments = listOf(
+                    navArgument("auto") { type = NavType.BoolType; defaultValue = false },
+                    navArgument("dictate") { type = NavType.BoolType; defaultValue = false },
+                )) {
+                    CaptureScreen(nav, captureVm, autoStart = it.arguments?.getBoolean("auto") == true, dictate = it.arguments?.getBoolean("dictate") == true)
                 }
                 composable("review") { ReviewScreen(nav, captureVm) }
                 composable("occ/{id}?intent={intent}", arguments = listOf(navArgument("intent") { type = NavType.StringType; nullable = true; defaultValue = null })) {
                     TaskDetailScreen(nav, occurrenceId = it.arguments?.getString("id")!!, openIntent = it.arguments?.getString("intent"))
                 }
                 composable("job/{id}") { JobDetailScreen(nav, jobId = it.arguments?.getString("id")!!) }
+                composable("search") { SearchScreen(nav) }
                 composable("settings") { SettingsScreen(nav) }
                 composable("models") { ModelsScreen(nav) }
                 composable("providers") { ProvidersScreen(nav) }
@@ -196,9 +227,9 @@ class MainActivity : ComponentActivity() {
         intent ?: return
         deeplink.value = when {
             intent.getBooleanExtra(WidgetUpdater.EXTRA_START_CAPTURE, false) -> Deeplink.Capture
-            intent.getStringExtra(ShareActivity.EXTRA_SHARED_TEXT) != null -> Deeplink.Shared(intent.getStringExtra(ShareActivity.EXTRA_SHARED_TEXT)!!)
-            intent.getStringExtra(Notifier.EXTRA_OPEN_OCC) != null -> Deeplink.Occurrence(intent.getStringExtra(Notifier.EXTRA_OPEN_OCC)!!, intent.getStringExtra(Notifier.EXTRA_OPEN_INTENT))
-            intent.getStringExtra(Notifier.EXTRA_OPEN_JOB) != null -> Deeplink.Job(intent.getStringExtra(Notifier.EXTRA_OPEN_JOB)!!)
+            intent.getStringExtra(ShareActivity.EXTRA_SHARED_TEXT) != null -> Deeplink.Shared(intent.getStringExtra(ShareActivity.EXTRA_SHARED_TEXT)!!.take(ShareActivity.MAX_CHARS))
+            !intent.getStringExtra(Notifier.EXTRA_OPEN_OCC).isNullOrBlank() -> Deeplink.Occurrence(intent.getStringExtra(Notifier.EXTRA_OPEN_OCC)!!, intent.getStringExtra(Notifier.EXTRA_OPEN_INTENT))
+            !intent.getStringExtra(Notifier.EXTRA_OPEN_JOB).isNullOrBlank() -> Deeplink.Job(intent.getStringExtra(Notifier.EXTRA_OPEN_JOB)!!)
             intent.getBooleanExtra(Notifier.EXTRA_OPEN_QUEUE, false) -> Deeplink.Queue
             else -> null
         }

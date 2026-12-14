@@ -10,6 +10,10 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -59,6 +63,9 @@ import java.time.ZoneId
 fun ReviewScreen(nav: NavController, vm: CaptureViewModel) {
     val graph = LocalGraph.current
     val ui by vm.ui.collectAsStateWithLifecycle()
+    val shell = LocalShell.current
+    val list = rememberLazyListState()
+    val scope = rememberCoroutineScope()
     var showTranscript by rememberSaveable { mutableStateOf(false) }
     val editing = remember { mutableStateMapOf<String, Boolean>() }
     val outcome = ui.outcome
@@ -76,21 +83,23 @@ fun ReviewScreen(nav: NavController, vm: CaptureViewModel) {
         value = graph.tasks.snapshot().filter { it.occurrence.completedAt?.isAfter(since) == true }.map { it.task }.distinctBy { it.id }
     }
 
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().imePadding()) {
         BackBar("Sort the slips", nav)
-        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(Grid.gutter), verticalArrangement = Arrangement.spacedBy(Grid.x3)) {
+        LazyColumn(Modifier.weight(1f), state = list, contentPadding = PaddingValues(Grid.gutter), verticalArrangement = Arrangement.spacedBy(Grid.x3)) {
             item(key = "about") {
                 Column(verticalArrangement = Arrangement.spacedBy(Grid.x2)) {
-                    outcome?.extraction?.extractor?.let { ex ->
-                        MonoText(if (ex.kind == ExtractorKind.LOCAL_LLM) "Sorted on this phone · ${ex.label}" else "Sorted by the basic rule parser · ${ex.label}")
-                    }
-                    outcome?.decisionEngine?.let { MonoText("Reminder suggestions · ${it.displayName}") }
-                    if (outcome?.extraction?.extractor?.kind == ExtractorKind.RULES) Notice("The rule parser is literal. Check each slip carefully.", tone = Tone.SIGNAL)
-                    outcome?.notices?.forEach { Notice(it, tone = Tone.SIGNAL) }
-                    outcome?.extraction?.warnings?.forEach { Notice(it, tone = Tone.SIGNAL) }
-                    OriginLegend()
+                    if (outcome?.extraction?.extractor?.kind == ExtractorKind.RULES) {
+                        MonoText("Sorted by the basic rule parser · check each slip")
+                    } else outcome?.extraction?.extractor?.let { MonoText("Sorted on this phone · ${it.label}") }
+                    ui.message?.let { Notice(it, tone = Tone.EXCEPTION) }
+                    outcome?.extraction?.warnings?.distinct()?.forEach { Notice(it, tone = Tone.SIGNAL) }
                     RelayButton(if (showTranscript) "Hide transcript" else "Show transcript", { showTranscript = !showTranscript }, kind = ButtonKind.QUIET, icon = RelayIcons.Transcript)
-                    if (showTranscript) Text(raw(ui.transcript), style = Relay.type.bodySmall, color = Relay.colors.inkMuted)
+                    if (showTranscript) {
+                        Text(raw(ui.transcript), style = Relay.type.bodySmall, color = Relay.colors.inkMuted)
+                        outcome?.decisionEngine?.let { MonoText("Reminder suggestions · ${it.displayName}") }
+                        outcome?.notices?.distinct()?.forEach { Notice(it, tone = Tone.SIGNAL) }
+                        OriginLegend()
+                    }
                 }
             }
             if (ui.drafts.isEmpty()) item(key = "none") {
@@ -104,7 +113,9 @@ fun ReviewScreen(nav: NavController, vm: CaptureViewModel) {
                     onToggleEdit = { editing[d.localId] = editing[d.localId] != true },
                     onRemove = { vm.removeDraft(d.localId) },
                 ) {
-                    TaskFieldsEditor(d.fields(), onChange = { vm.updateDraft(d.withFields(it)) }) {
+                    // Feed the IME synchronously, including rapid edits skipped by StateFlow collection.
+                    var fields by remember(d.localId) { mutableStateOf(d.fields()) }
+                    TaskFieldsEditor(fields, onChange = { fields = it; vm.updateDraft(d.withFields(it)) }) {
                         graph.tasks.engine().defaultPolicy(d.deadline?.value, Instant.now(), zone)
                     }
                 }
@@ -112,10 +123,16 @@ fun ReviewScreen(nav: NavController, vm: CaptureViewModel) {
         }
         Hairline()
         SlipActions(Modifier.background(Relay.colors.paper).navigationBarsPadding().padding(Grid.gutter)) {
-            RelayButton("Add slip", { editing[vm.addBlankDraft()] = true }, kind = ButtonKind.SECONDARY, icon = RelayIcons.Plus)
+            RelayButton("Add slip", {
+                editing[vm.addBlankDraft()] = true
+                scope.launch { list.animateScrollToItem(vm.ui.value.drafts.size) }
+            }, kind = ButtonKind.SECONDARY, icon = RelayIcons.Plus)
             RelayButton(
                 if (count == 1) "File 1 slip" else "File $count slips",
-                { vm.save { nav.popBackStack(Dest.DESK, inclusive = false) } },
+                { vm.save { message ->
+                    shell.filingMessage.value = message
+                    nav.popBackStack(Dest.DESK, inclusive = false)
+                } },
                 Modifier.weight(1f), enabled = count > 0 && !saved, icon = RelayIcons.Check,
             )
         }
@@ -140,6 +157,7 @@ private fun DraftSlip(
     onToggleEdit: () -> Unit, onRemove: () -> Unit, editor: @Composable () -> Unit,
 ) {
     val today = LocalDate.now(zone)
+    var expanded by rememberSaveable(d.localId) { mutableStateOf(false) }
     DispatchSlip(
         kind = "Slip $n of $of", modifier = modifier,
         tone = if (d.needsClarification) Tone.SIGNAL else null,
@@ -147,31 +165,32 @@ private fun DraftSlip(
         stub = {
             SlipActions {
                 RelayButton(if (editing) "Done editing" else "Edit", onToggleEdit, kind = if (editing) ButtonKind.PRIMARY else ButtonKind.SECONDARY, icon = RelayIcons.Edit)
-                RelayButton("Remove", onRemove, kind = ButtonKind.QUIET, icon = RelayIcons.Close)
+                if (!editing) RelayButton(if (expanded) "Less" else "Details", { expanded = !expanded }, kind = ButtonKind.QUIET)
+                RelayButton("Remove", onRemove, kind = ButtonKind.QUIET)
             }
         },
     ) {
-        if (d.sourceText.isNotBlank()) {
+        if ((editing || expanded) && d.sourceText.isNotBlank()) {
             MonoLabel("You said")
             Text(raw("“${d.sourceText}”"), style = Relay.type.bodySmall, color = Relay.colors.inkMuted)
         }
         if (editing) { editor(); return@DispatchSlip }
         SlipTitle(d.title.ifBlank { "Untitled – tap Edit" })
+        d.notes?.takeIf { it.isNotBlank() }?.let { Text(raw(it), style = Relay.type.bodySmall, color = Relay.colors.inkMuted, maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
         joins?.let { Notice("You already have “$it”. Filing adds this to it instead of making a second slip.", tone = Tone.DEFERRED, title = "Already on your desk") }
             ?: again?.let { Notice("You finished “$it” in the last day. Filing this makes a new slip.", tone = Tone.DEFERRED, title = "Done earlier") }
         if (d.checklist.isNotEmpty()) {
-            FieldRow("List", "${d.checklist.size} items", origin = Origin.SUGGESTED)
-            d.checklist.forEach { Text(raw("☐  " + it.text), style = Relay.type.bodySmall, color = Relay.colors.ink) }
+            FieldRow("List", d.checklist.joinToString(" · ") { it.text }, verbatim = true)
         }
         d.alert?.let { FieldRow("Alert", alertLabel(it), origin = Origin.STATED) }
         d.deadline?.let { FieldRow("Due", Format.deadline(it.value, today).replaceFirstChar { c -> c.uppercase() }, origin = it.provenance.origin()) }
-            ?: FieldRow("Due", "No deadline", origin = Origin.DEFAULT)
+        if (expanded && d.deadline == null) FieldRow("Due", "No deadline", origin = Origin.DEFAULT)
         d.reminder?.let { FieldRow("Reminds", Format.interval(it.interval).replaceFirstChar { c -> c.uppercase() }, origin = it.provenance.origin()) }
         d.recurrence?.let { FieldRow("Repeats", Format.recurrence(it.value).replaceFirstChar { c -> c.uppercase() }, origin = it.provenance.origin()) }
-            ?: FieldRow("Repeats", if (d.recurrenceUnspecified) "Once – nothing said about repeating" else "Once", origin = if (d.recurrenceUnspecified) Origin.DEFAULT else Origin.STATED)
-        FieldRow("Owner", "You")
-        d.category?.let { FieldRow("Kind", it.value.name.prettyEnum(), origin = it.provenance.origin()) }
-        if (d.people.isNotEmpty()) FieldRow("People", d.people.joinToString { it.value }, origin = d.people.first().provenance.origin(), verbatim = true)
+        if (expanded && d.recurrence == null) FieldRow("Repeats", if (d.recurrenceUnspecified) "Once – nothing said about repeating" else "Once", origin = if (d.recurrenceUnspecified) Origin.DEFAULT else Origin.STATED)
+        if (expanded) FieldRow("Owner", "You")
+        if (expanded) d.category?.let { FieldRow("Kind", it.value.name.prettyEnum(), origin = it.provenance.origin()) }
+        if (expanded && d.people.isNotEmpty()) FieldRow("People", d.people.joinToString { it.value }, origin = d.people.first().provenance.origin(), verbatim = true)
         d.purchase?.value?.unitPrice?.let { FieldRow("Amount", it.toString(), origin = d.purchase!!.provenance.origin()) }
         if (d.constraints.isNotEmpty()) FieldRow("Conditions", d.constraints.joinToString("; "), verbatim = true)
         d.clarifications.filter { it.answer == null }.forEach { Notice(it.question, tone = Tone.SIGNAL, title = "Question – answer in Edit") }

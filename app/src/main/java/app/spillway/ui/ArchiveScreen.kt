@@ -71,7 +71,7 @@ private val filedFmt = DateTimeFormatter.ofPattern("EEE d MMM · HH:mm", app.spi
 fun ArchiveScreen(nav: NavController) {
     val graph = LocalGraph.current
     var drawer by rememberSaveable { mutableStateOf(Drawer.FILED) }
-    val items by remember { graph.tasks.observeItems() }.collectAsStateWithLifecycle(emptyList())
+    val items by remember { graph.tasks.observeItems(includeHistory = true) }.collectAsStateWithLifecycle(emptyList())
     val jobs by remember { graph.agentJobs.observeAll() }.collectAsStateWithLifecycle(emptyList())
     val captures by remember { graph.tasks.observeCaptures() }.collectAsStateWithLifecycle(emptyList())
     val settings by graph.settings.flow.collectAsStateWithLifecycle()
@@ -85,7 +85,7 @@ fun ArchiveScreen(nav: NavController) {
     val expanded = remember { mutableStateMapOf<String, Boolean>() }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = Grid.gutter, end = Grid.gutter, bottom = Grid.x16), verticalArrangement = Arrangement.spacedBy(Grid.x3)) {
-        item(key = "header") { DestinationHeader("Archive", "${filed.size} FILED · ${closedJobs.count { it.result != null }} RECEIPTS · ${captures.size} TRANSCRIPTS") }
+        item(key = "header") { DestinationHeader("Archive", "${filed.size} FILED · ${closedJobs.count { it.result != null }} RECEIPTS · ${captures.size} TRANSCRIPTS") { SearchButton(nav) } }
         item(key = "drawers") { DrawerSelector(drawer) { drawer = it } }
 
         when (drawer) {
@@ -106,7 +106,6 @@ fun ArchiveScreen(nav: NavController) {
                             FieldRow("Done by", if (o.assignee == Assignee.AI) "Forwarded – see Receipts" else "You")
                         }
                     }
-                    item(key = "f-note") { MonoText("Showing the last 14 days. Older history stays on each task.") }
                 }
             }
 

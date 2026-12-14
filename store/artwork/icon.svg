@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 108 108">
+  <title>Spillway</title>
+  <rect width="108" height="108" fill="#222521"/>
+  <g transform="translate(54 54) scale(1.34) translate(-54 -50)">
+    <path fill="#f2efe6" d="M34 32h40v34H34zM34 70h6v4h-6zM43 70h6v4h-6zM52 70h6v4h-6zM61 70h6v4h-6zM70 70h4v4h-4z"/>
+    <path fill="#222521" d="M40 40h22v3H40zM40 47h28v3H40zM40 54h16v3H40z"/>
+    <path fill="#edb735" d="M64 26h10v10H64z"/>
+  </g>
+</svg>

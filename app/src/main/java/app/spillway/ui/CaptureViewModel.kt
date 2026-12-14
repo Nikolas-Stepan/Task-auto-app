@@ -12,6 +12,7 @@ import app.spillway.core.capture.Stage
 import app.spillway.core.extract.DraftTask
 import app.spillway.core.extract.ExtractionContext
 import app.spillway.data.CaptureEntity
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -48,7 +49,12 @@ class CaptureViewModel(app: Application) : AndroidViewModel(app) {
     private var work: Job? = null
     private var pipeline: CapturePipeline? = null
 
-    fun reset() { cancel(); _ui.value = CaptureUi() }
+    fun reset() { cancel(); pipeline = null; _ui.value = CaptureUi() }
+
+    override fun onCleared() {
+        cancel()
+        super.onCleared()
+    }
 
     fun speechEngineReady(): Boolean = graph.settings.current.activeSpeechModelId?.let { id -> graph.models.spec(id)?.let { graph.models.downloader.installed(it) } } != null
 
@@ -101,16 +107,39 @@ class CaptureViewModel(app: Application) : AndroidViewModel(app) {
 
     fun cancel() {
         work?.cancel()
+        work = null
         if (audio.isRecording) audio.cancel()
         dictation.cancel()
-        _ui.update { if (it.phase == CapturePhase.RECORDING || it.phase == CapturePhase.TRANSCRIBING) it.copy(phase = CapturePhase.IDLE) else it }
+        _ui.update {
+            when (it.phase) {
+                CapturePhase.EXTRACTING -> it.copy(phase = CapturePhase.EDITING, stage = null)
+                CapturePhase.RECORDING, CapturePhase.TRANSCRIBING -> it.copy(phase = CapturePhase.IDLE, partial = "", usingSystemRecognizer = false)
+                else -> it
+            }
+        }
     }
 
-    fun editTranscript(text: String) = _ui.update { it.copy(transcript = text, phase = if (it.phase == CapturePhase.IDLE) CapturePhase.EDITING else it.phase) }
+    fun editTranscript(text: String) = _ui.update {
+        if (it.transcript == text) it
+        else it.copy(transcript = text, phase = CapturePhase.EDITING, drafts = emptyList(), outcome = null)
+    }
+
+    /** Keep a note intact when the author doesn't want the parser to split a list. */
+    fun keepAsOne(onDone: () -> Unit) {
+        val s = _ui.value
+        val text = s.transcript.trim()
+        if (s.phase != CapturePhase.EDITING || text.isEmpty()) return
+        val line = text.lineSequence().first().trim()
+        val title = if (line.length <= 90) line else line.take(87).substringBeforeLast(' ') + "…"
+        val notes = if (title == line) text.substringAfter('\n', "").trim() else text
+        val draft = DraftTask(UUID.randomUUID().toString(), title, notes = notes.ifEmpty { null }, sourceText = text)
+        _ui.value = s.copy(phase = CapturePhase.REVIEW, drafts = listOf(draft), outcome = null, message = null)
+        onDone()
+    }
 
     fun extract(onDone: () -> Unit) {
         val text = _ui.value.transcript.trim()
-        if (text.isEmpty()) return
+        if (text.isEmpty() || _ui.value.phase == CapturePhase.EXTRACTING) return
         _ui.update { it.copy(phase = CapturePhase.EXTRACTING, message = null) }
         work = viewModelScope.launch {
             val p = pipeline ?: graph.pipeline()
@@ -129,24 +158,35 @@ class CaptureViewModel(app: Application) : AndroidViewModel(app) {
         return id
     }
 
-    fun save(onSaved: () -> Unit) {
+    fun save(onSaved: (String) -> Unit) {
         val s = _ui.value
         if (s.phase == CapturePhase.SAVED) return // a second tap does nothing
         val drafts = s.drafts.filter { it.title.isNotBlank() }
-        _ui.update { it.copy(phase = CapturePhase.SAVED) }
+        if (drafts.isEmpty()) return
+        _ui.update { it.copy(phase = CapturePhase.SAVED, message = null) }
         viewModelScope.launch {
-            val summary = graph.tasks.saveCaptureDetailed(
-                CaptureEntity(
-                    id = s.captureId, transcript = s.originalTranscript.ifBlank { s.transcript },
-                    editedTranscript = s.transcript.takeIf { it != s.originalTranscript && s.originalTranscript.isNotBlank() },
-                    extractor = s.outcome?.extraction?.extractor?.label ?: "manual", sttEngine = s.sttEngine,
-                    createdAt = System.currentTimeMillis(), notes = s.outcome?.notices?.joinToString("\n")?.ifBlank { null },
-                ),
-                drafts,
-            )
-            graph.afterFiling.handle(summary)
-            onSaved()
+            val summary = try {
+                graph.tasks.saveCaptureDetailed(
+                    CaptureEntity(
+                        id = s.captureId, transcript = s.originalTranscript.ifBlank { s.transcript },
+                        editedTranscript = s.transcript.takeIf { it != s.originalTranscript && s.originalTranscript.isNotBlank() },
+                        extractor = s.outcome?.extraction?.extractor?.label ?: "manual", sttEngine = s.sttEngine,
+                        createdAt = System.currentTimeMillis(), notes = s.outcome?.notices?.joinToString("\n")?.ifBlank { null },
+                    ),
+                    drafts,
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _ui.update { it.copy(phase = CapturePhase.REVIEW, message = "Could not save your tasks. Check available storage and try again.") }
+                return@launch
+            }
+            // Filing is already committed. A failed suggestion or notification must not cause a second save.
+            runCatching { graph.afterFiling.handle(summary) }
+            val message = if (summary.merged.isNotEmpty()) "Updated an existing slip" else if (summary.created.size == 1) "Filed 1 slip" else "Filed ${summary.created.size} slips"
             _ui.value = CaptureUi()
+            pipeline = null
+            onSaved(message)
         }
     }
 }

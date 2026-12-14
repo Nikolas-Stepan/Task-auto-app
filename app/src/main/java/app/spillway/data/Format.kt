@@ -15,14 +15,13 @@ import java.util.Locale
 
 /** Calm, plain wording. No "overdue!!!", no red counters – just when things are. */
 object Format {
-    /** The interface is English only, so dates are written in English too instead of mixing languages. */
-    val locale: Locale = Locale.ENGLISH
-    /** English wording, but the phone's own 12- or 24-hour habit. */
-    val time: DateTimeFormatter = run {
+    /** Use the current device or app language when formatting dates. */
+    val locale: Locale get() = Locale.getDefault()
+    val time: DateTimeFormatter get() = run {
         val p = java.time.format.DateTimeFormatterBuilder.getLocalizedDateTimePattern(null, FormatStyle.SHORT, java.time.chrono.IsoChronology.INSTANCE, Locale.getDefault())
         DateTimeFormatter.ofPattern(if ('a' in p) "h:mm a" else "HH:mm", locale)
     }
-    private val date = DateTimeFormatter.ofPattern("EEE d MMM", locale)
+    private val date get() = DateTimeFormatter.ofPattern("EEE d MMM", locale)
 
     fun whenShort(at: Instant, now: Instant, zone: ZoneId): String {
         val d = at.atZone(zone)
@@ -31,7 +30,7 @@ object Format {
         return when (d.toLocalDate()) {
             today -> "today $t"
             today.plusDays(1) -> "tomorrow $t"
-            else -> if (d.toLocalDate().isBefore(today.plusDays(7))) "${d.dayOfWeek.getDisplayName(TextStyle.FULL, locale)} $t"
+            else -> if (d.toLocalDate().isAfter(today) && d.toLocalDate().isBefore(today.plusDays(7))) "${d.dayOfWeek.getDisplayName(TextStyle.FULL, locale)} $t"
             else "${d.toLocalDate().format(date)} $t"
         }
     }

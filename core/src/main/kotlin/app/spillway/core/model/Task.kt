@@ -127,7 +127,7 @@ enum class AlertStyle {
     STANDARD,
     /** A banner that drops over whatever is on screen, with sound, every time. */
     POPUP,
-    /** Rings like an alarm clock and fills the screen (also over the lock screen) until answered. */
+    /** Rings on the alarm channel. Tap its notification to open the slip. */
     ALARM,
 }
 

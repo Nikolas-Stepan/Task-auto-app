@@ -64,10 +64,8 @@ class AgentJobs(
         add(ReadPreferencesTool { settings.current.preferences })
         add(ReadCalendarTool(context))
         add(CreateCalendarEventTool(context))
-        add(FindContactTool(context))
         add(DraftMessageTool())
         add(HandOffMessageTool())
-        if (settings.current.smsSendingEnabled) add(SendSmsTool(context))
         add(PrepareOrderTool())
         add(CheckoutOrderTool())
     }
@@ -80,21 +78,13 @@ class AgentJobs(
 
     /** Creates the job, pauses the task's reminders and starts work. The caller has shown the privacy notice. */
     suspend fun delegate(item: TaskItem, providerId: String, outcome: OutcomeKind, extraInstructions: String?): AgentJob {
-        val brief = BriefBuilder.build(item.task, sourceTextFor(item), extraInstructions)
+        val brief = BriefBuilder.build(item.task, extraInstructions)
         val r = runner()
         val job = r.newJob(item.task.id, item.occurrence.id, item.task.title, brief, outcome, providerId)
         r.enqueue(job)
         tasks.delegated(item.occurrence.id, job.id)
         schedule(job.id)
         return job
-    }
-
-    private suspend fun sourceTextFor(item: TaskItem): String? {
-        val cap = item.task.captureId?.let { tasks.capture(it) } ?: return null
-        val transcript = cap.editedTranscript ?: cap.transcript
-        // Only the sentence(s) this task came from, not the whole brain dump.
-        val words = item.task.title.lowercase().split(Regex("\\W+")).filter { it.length > 3 }
-        return transcript.split(Regex("(?<=[.!?])\\s+")).filter { s -> words.any { it in s.lowercase() } }.joinToString(" ").ifBlank { null }
     }
 
     fun schedule(jobId: String) {

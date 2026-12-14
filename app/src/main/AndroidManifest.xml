@@ -9,8 +9,6 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.VIBRATE" />
-    <!-- "Alarm" reminder style: full-screen slip over the lock screen. Users can switch it off in system settings. -->
-    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <!-- Model downloads and AI providers -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -21,12 +19,8 @@
     <!-- Optional AI tools; each is requested only when the user enables that connection. -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.WRITE_CALENDAR" />
-    <uses-permission android:name="android.permission.READ_CONTACTS" />
-    <!-- Direct SMS sending is optional and off by default (Play restricts this permission; see docs/AGENT.md). -->
-    <uses-permission android:name="android.permission.SEND_SMS" />
 
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
-    <uses-feature android:name="android.hardware.telephony" android:required="false" />
 
     <queries>
         <intent>
@@ -45,6 +39,7 @@
     <application
         android:name=".SpillwayApp"
         android:allowBackup="false"
+        android:usesCleartextTraffic="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="false"
         android:icon="@mipmap/ic_launcher"
@@ -89,14 +84,13 @@
             </intent-filter>
         </activity>
 
-        <!-- One-tap dictation (tile, side key, shortcut). Works over the lock screen. -->
+        <!-- Dictation (tile, side key, shortcut). Opens the capture deck after unlock. -->
         <activity
             android:name=".entry.QuickDictateActivity"
             android:exported="true"
             android:noHistory="true"
             android:excludeFromRecents="true"
             android:taskAffinity=""
-            android:showWhenLocked="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <!-- Launcher entry so Samsung's side-key "double press → open app" can pick dictation directly. -->
         <activity-alias

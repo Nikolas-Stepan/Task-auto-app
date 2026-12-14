@@ -9,6 +9,16 @@ captures/
 .cxx/
 *.apk
 *.aab
+*.jks
+*.keystore
+*.p12
+*.p8
+*.mobileprovision
+*.signing.properties
+*.idsig
+/.kotlin/
+/.claude/
+/ios/shots/
 /native-host/build/
 /models/
 *.gguf

@@ -11,9 +11,7 @@ set(SPILLWAY_LLAMA_TAG   "b13119" CACHE STRING "llama.cpp release tag")
 set(SPILLWAY_WHISPER_TAG "v1.9.6" CACHE STRING "whisper.cpp release tag")
 set(SPILLWAY_LLAMA_DIR   "" CACHE PATH "Use a local llama.cpp checkout instead of downloading")
 set(SPILLWAY_WHISPER_DIR "" CACHE PATH "Use a local whisper.cpp checkout instead of downloading")
-# Default is safe for any ARMv8.2 phone. The Galaxy S24 FE (Exynos 2400e) also supports i8mm:
-# pass -Pspillway.armArch=armv8.2-a+dotprod+i8mm+fp16 for faster quantised matmuls there.
-set(SPILLWAY_ARM_ARCH "armv8.2-a+dotprod+fp16" CACHE STRING "-march for arm64 builds")
+set(SPILLWAY_ARM_ARCH "armv8-a" CACHE STRING "-march for arm64 builds")
 
 set(UPSTREAM_ARGS
     -DCMAKE_BUILD_TYPE=Release
@@ -32,7 +30,8 @@ if(ANDROID)
         -DCMAKE_TOOLCHAIN_FILE=${CMAKE_TOOLCHAIN_FILE}
         -DANDROID_ABI=${ANDROID_ABI}
         -DANDROID_PLATFORM=${ANDROID_PLATFORM}
-        -DANDROID_STL=${ANDROID_STL})
+        -DANDROID_STL=${ANDROID_STL}
+        -DCMAKE_MAKE_PROGRAM=${CMAKE_MAKE_PROGRAM})
     if(ANDROID_ABI STREQUAL "arm64-v8a")
         list(APPEND UPSTREAM_ARGS -DGGML_CPU_ARM_ARCH=${SPILLWAY_ARM_ARCH})
     endif()

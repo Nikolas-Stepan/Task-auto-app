@@ -29,8 +29,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import app.spillway.core.agent.AgentPolicy
 import app.spillway.core.agent.CalendarMode
-import app.spillway.core.agent.MessagingMode
-import app.spillway.core.agent.PolicyEngine
 import app.spillway.core.agent.PurchaseRule
 import app.spillway.core.agent.ResearchMode
 import app.spillway.core.model.Money
@@ -45,7 +43,6 @@ fun PoliciesScreen(nav: NavController) {
     val s by graph.settings.flow.collectAsStateWithLifecycle()
     val p = s.policy
     fun set(f: (AgentPolicy) -> AgentPolicy) = graph.settings.update { it.copy(policy = f(it.policy)) }
-    var newRecipient by remember { mutableStateOf("") }
     var addingRule by remember { mutableStateOf(false) }
 
     Scaffold(topBar = { BackBar("AI permissions", nav) }) { pad ->
@@ -62,27 +59,7 @@ fun PoliciesScreen(nav: NavController) {
             Note("Reading free/busy for the dates a job needs is part of the same connection; Android also asks for calendar permission.")
 
             SectionTitle("Messages")
-            Choice("Sending", p.messaging.mode, MessagingMode.entries, {
-                when (it) { MessagingMode.APPROVAL_REQUIRED -> "Ask me each time"; MessagingMode.ALLOW_LISTED -> "Allowed to the people below"; MessagingMode.OFF -> "Off (drafts only)" }
-            }) { m -> set { it.copy(messaging = it.messaging.copy(mode = m)) } }
-            if (p.messaging.mode == MessagingMode.ALLOW_LISTED) {
-                p.messaging.allowedRecipients.forEach { r ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(tr(r), Modifier.weight(1f))
-                        TextButton(onClick = { set { it.copy(messaging = it.messaging.copy(allowedRecipients = it.messaging.allowedRecipients - r)) } }) { Text(tr("Remove")) }
-                    }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(newRecipient, { newRecipient = it }, Modifier.weight(1f), label = { Text(tr("Phone number or e-mail")) }, singleLine = true)
-                    TextButton(enabled = newRecipient.isNotBlank(), onClick = {
-                        val norm = PolicyEngine.normaliseAddress(newRecipient)
-                        set { it.copy(messaging = it.messaging.copy(allowedRecipients = (it.messaging.allowedRecipients + norm).distinct())) }
-                        newRecipient = ""
-                    }) { Text(tr("Add")) }
-                }
-            }
-            Note(if (s.smsSendingEnabled) "Direct SMS is on (Settings). Other channels open in your app for you to send."
-                 else "Direct SMS is off (Settings), so messages always open in your app for you to press send.")
+            Note("Messages open in your own app. You decide whether to send them.")
 
             SectionTitle("Purchases")
             ToggleRow("Let AI jobs prepare orders", p.purchases.enabled) { v -> set { it.copy(purchases = it.purchases.copy(enabled = v)) } }

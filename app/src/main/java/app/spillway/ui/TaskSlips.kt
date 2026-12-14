@@ -103,8 +103,7 @@ class DeskActions(
         ghosts[id] = item
         stamps[id] = stamp
         scope.launch {
-            delay(landMs)
-            val r = graph.tasks.act(id, action)
+            val r = graph.tasks.act(id, action, item.occurrence.version)
             if (r == null) { clear(id); haptics.reject(); snackbar.showSnackbar("That slip changed meanwhile – nothing was done."); return@launch }
             haptics.confirm()
             graph.notifier.cancelTask(id)
@@ -116,7 +115,7 @@ class DeskActions(
     private fun moveInQueue(item: TaskItem, action: TaskAction) {
         val id = item.occurrence.id
         scope.launch {
-            val r = graph.tasks.act(id, action)
+            val r = graph.tasks.act(id, action, item.occurrence.version)
             if (r == null) { haptics.reject(); return@launch }
             haptics.tick()
             graph.notifier.cancelTask(id)
@@ -130,7 +129,7 @@ class DeskActions(
 
     private fun plain(item: TaskItem, action: TaskAction) {
         scope.launch {
-            val r = graph.tasks.act(item.occurrence.id, action) ?: run { haptics.reject(); return@launch }
+            val r = graph.tasks.act(item.occurrence.id, action, item.occurrence.version) ?: run { haptics.reject(); return@launch }
             haptics.confirm()
             graph.notifier.cancelTask(item.occurrence.id)
             offerUndo(item.occurrence.id, r.message, r.undo)
@@ -141,18 +140,18 @@ class DeskActions(
 
     private suspend fun offerUndo(id: String, message: String, undo: TaskAction.Undo?) {
         if (undo == null) { snackbar.showSnackbar(message, duration = SnackbarDuration.Short); return }
-        val res = snackbar.showSnackbar(message, actionLabel = tr("Undo"), duration = SnackbarDuration.Long)
+        snackbar.currentSnackbarData?.dismiss()
+        val res = snackbar.showSnackbar(tr(message), actionLabel = tr("Undo"), duration = SnackbarDuration.Long)
         if (res == SnackbarResult.ActionPerformed) { clear(id); graph.tasks.act(id, undo) }
     }
 }
 
 /**
  * Merges live items with ghosts (slips that just left) so they stay in place while their stamp shows.
- * Live data wins when an id is present in both.
+ * Keep the original section visible even when the completed occurrence remains in the history query.
  */
 fun withGhosts(live: List<TaskItem>, ghosts: Map<String, TaskItem>, belongs: (TaskItem) -> Boolean): List<TaskItem> {
-    val ids = live.mapTo(HashSet()) { it.occurrence.id }
-    return live + ghosts.values.filter { it.occurrence.id !in ids && belongs(it) }
+    return live.filter { it.occurrence.id !in ghosts } + ghosts.values.filter(belongs)
 }
 
 /** The fields of a task slip. Deadline, reminder, recurrence and owner are always separate, labelled lines. */

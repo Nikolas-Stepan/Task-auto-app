@@ -12,7 +12,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.media.RingtoneManager
-import android.os.Build
 import android.widget.RemoteViews
 import app.spillway.R
 import app.spillway.core.agent.AgentJob
@@ -75,7 +74,7 @@ class Notifier(private val context: Context) {
                 description = tr("Drops down over whatever you're doing, with sound, every time")
             },
             NotificationChannel(CH_ALARM, tr("Redelivery notices – alarm"), NotificationManager.IMPORTANCE_HIGH).apply {
-                description = tr("Rings like an alarm clock and fills the screen until you answer")
+                description = tr("Rings on the alarm volume. Tap the notification to open it.")
                 setSound(
                     RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM) ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION),
                     AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build(),
@@ -99,7 +98,8 @@ class Notifier(private val context: Context) {
     }
 
     fun canPost(): Boolean =
-        context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED && nm.areNotificationsEnabled()
+        (android.os.Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) &&
+            nm.areNotificationsEnabled()
 
     private fun openIntent(code: Int, build: Intent.() -> Unit): PendingIntent = PendingIntent.getActivity(
         context, code, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP).apply(build),
@@ -114,9 +114,6 @@ class Notifier(private val context: Context) {
     )
 
     private fun meta(item: DueItem, now: Instant, zone: ZoneId): String = metaLine(item.task, item.occurrence, item.dueAt, now, zone)
-
-    /** Whether alarm reminders may take over the screen (Android 14+ lets the user switch this off per app). */
-    fun canUseFullScreen(): Boolean = Build.VERSION.SDK_INT < 34 || nm.canUseFullScreenIntent()
 
     fun post(plan: NotificationPlan, now: Instant = Instant.now(), zone: ZoneId = ZoneId.systemDefault()) {
         if (!canPost()) return
@@ -262,8 +259,7 @@ class Notifier(private val context: Context) {
 
     /**
      * Alarm style: rings on the alarm stream and repeats until answered (or [ReminderSettings.alarmRingFor]
-     * passes), and opens [ReminderAlarmActivity] full screen when the phone is locked or idle. While the
-     * phone is in use Android shows it as a banner that stays until one of its buttons is pressed.
+     * passes). Only open [ReminderAlarmActivity] in response to a tap on the notification.
      */
     private fun alarm(item: DueItem, now: Instant, zone: ZoneId) {
         val occ = item.occurrence
@@ -280,7 +276,6 @@ class Notifier(private val context: Context) {
             .setContentTitle(item.task.shownTitle)
             .setContentText(m)
             .setCategory(Notification.CATEGORY_ALARM)
-            .setFullScreenIntent(full, true)
             .setContentIntent(full)
             .addAction(standardAction(occ, ActionReceiver.DONE, tr("Done")))
             .addAction(standardAction(occ, ActionReceiver.LATER, tr("Later")))

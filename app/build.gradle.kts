@@ -9,22 +9,25 @@ plugins {
 }
 
 val buildNative = (findProperty("spillway.native") as String?) != "false"
-val armArch = (findProperty("spillway.armArch") as String?) ?: "armv8.2-a+dotprod+fp16"
+// The public binary also runs on older ARM64 processors without dotprod or FP16.
+val armArch = (findProperty("spillway.armArch") as String?) ?: "armv8-a"
+val keyPath = providers.environmentVariable("SPILLWAY_KEYSTORE").orNull
 
 android {
     namespace = "app.spillway"
     // Translation tables, shared with the iPhone app: /shared/i18n/<language>.json → assets/i18n/.
     sourceSets.getByName("main").assets.srcDir("../shared")
     compileSdk = 36
+    ndkVersion = "28.2.13676358"
 
     defaultConfig {
         applicationId = "app.spillway"
         minSdk = 31
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
         ndk {
-            // The target phone (Galaxy S24 FE) is arm64. Add x86_64 with -Pspillway.emulator=true for emulators.
+            // Add x86_64 with -Pspillway.emulator=true for emulators.
             abiFilters += listOf("arm64-v8a")
             if (findProperty("spillway.emulator") == "true") abiFilters += "x86_64"
         }
@@ -46,6 +49,19 @@ android {
             cmake {
                 path = file("src/main/cpp/CMakeLists.txt")
                 version = "3.22.1"
+                // A short staging path helps Ninja on Windows when the checkout is deeply nested.
+                (findProperty("spillway.cxxDir") as String?)?.let { buildStagingDirectory = file(it) }
+            }
+        }
+    }
+
+    signingConfigs {
+        if (keyPath != null) {
+            create("distribution") {
+                storeFile = file(keyPath)
+                storePassword = providers.environmentVariable("SPILLWAY_STORE_PASSWORD").get()
+                keyAlias = providers.environmentVariable("SPILLWAY_KEY_ALIAS").get()
+                keyPassword = providers.environmentVariable("SPILLWAY_KEY_PASSWORD").get()
             }
         }
     }
@@ -56,10 +72,12 @@ android {
             versionNameSuffix = "-debug"
         }
         release {
-            // Signed with the debug key so `assembleRelease` produces an installable APK for personal use.
-            // Replace with your own signing config before distributing.
-            signingConfig = signingConfigs.getByName("debug")
-            isMinifyEnabled = false
+            // Contributors can build unsigned releases. Never silently distribute a debug certificate.
+            signingConfig = signingConfigs.findByName("distribution")
+            ndk.debugSymbolLevel = "SYMBOL_TABLE"
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
 

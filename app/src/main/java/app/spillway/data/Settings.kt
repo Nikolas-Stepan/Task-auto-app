@@ -56,12 +56,11 @@ data class AppSettings(
     val highContrast: Boolean = false,
     /** Turn off Spillway's own motion even if the system animator scale is on. */
     val reduceMotion: Boolean = false,
-    val smsSendingEnabled: Boolean = false,
     val onboardingDone: Boolean = false,
     val automation: AutomationSettings = AutomationSettings(),
 )
 
-/** Small JSON settings store; reads are synchronous and cheap, writes are atomic (commit). */
+/** Small JSON settings store; reads are synchronous and cheap, writes update memory immediately and persist off the main thread. */
 class SettingsStore(context: Context) {
     private val prefs = context.getSharedPreferences("spillway_settings", Context.MODE_PRIVATE)
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
@@ -75,7 +74,7 @@ class SettingsStore(context: Context) {
     @Synchronized
     fun update(transform: (AppSettings) -> AppSettings): AppSettings {
         val next = transform(state.value)
-        prefs.edit().putString("settings", json.encodeToString(AppSettings.serializer(), next)).commit()
+        prefs.edit().putString("settings", json.encodeToString(AppSettings.serializer(), next)).apply()
         state.value = next
         return next
     }

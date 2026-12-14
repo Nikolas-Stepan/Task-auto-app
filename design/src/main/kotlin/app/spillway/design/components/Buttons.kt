@@ -89,9 +89,9 @@ fun RelayButton(
 @Composable
 fun RelayIconButton(icon: ImageVector, description: String, onClick: () -> Unit, modifier: Modifier = Modifier, tint: Color = Relay.colors.ink, enabled: Boolean = true) {
     Box(
-        modifier.size(Grid.touch).clip(Radii.control).clickable(enabled = enabled, role = Role.Button, onClickLabel = description, onClick = onClick),
+        modifier.size(Grid.touch).clip(Radii.control).clickable(enabled = enabled, role = Role.Button, onClickLabel = tr(description), onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, description, Modifier.size(24.dp).alpha(if (enabled) 1f else 0.4f), tint = tint)
+        Icon(icon, tr(description), Modifier.size(24.dp).alpha(if (enabled) 1f else 0.4f), tint = tint)
     }
 }

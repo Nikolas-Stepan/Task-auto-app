@@ -128,7 +128,11 @@ private fun AddProviderDialog(onDismiss: () -> Unit, onAdd: (ProviderConfig, Str
     var baseUrl by remember { mutableStateOf("") }
     var key by remember { mutableStateOf("") }
     val needsUrl = kind == ProviderKind.OPENAI_COMPATIBLE
-    val urlOk = !needsUrl || baseUrl.trim().startsWith("https://")
+    val customEndpoint = needsUrl || (kind == ProviderKind.XAI && baseUrl.isNotBlank())
+    val urlOk = !customEndpoint || runCatching {
+        val uri = java.net.URI(baseUrl.trim())
+        uri.scheme == "https" && !uri.host.isNullOrBlank() && uri.userInfo == null && uri.query == null && uri.fragment == null
+    }.getOrDefault(false)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(tr("Add AI provider")) },
@@ -153,7 +157,7 @@ private fun AddProviderDialog(onDismiss: () -> Unit, onAdd: (ProviderConfig, Str
                 val id = UUID.randomUUID().toString()
                 onAdd(ProviderConfig(
                     id = id, kind = kind, displayName = name.trim().ifBlank { kindLabel(kind) }, model = model.trim(),
-                    baseUrl = baseUrl.trim().trimEnd('/').ifBlank { null }, credentialRef = "provider.$id",
+                    baseUrl = baseUrl.trim().trimEnd('/').takeIf { customEndpoint }, credentialRef = "provider.$id",
                 ), key.trim())
             }) { Text(tr("Save")) }
         },
