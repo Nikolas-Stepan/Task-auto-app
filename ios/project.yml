@@ -51,7 +51,7 @@ targets:
         NSSpeechRecognitionUsageDescription: Spillway transcribes your dictation on this device.
         NSCalendarsFullAccessUsageDescription: Spillway holds reminders while you are in a meeting and lets AI jobs read and add events you approve.
         NSCalendarsWriteOnlyAccessUsageDescription: Spillway adds events you approve.
-        NSContactsUsageDescription: Spillway looks up a contact when an AI job drafts a message for you.
+
         NSAlarmKitUsageDescription: Spillway rings an alarm for reminders you mark as alarms.
         BGTaskSchedulerPermittedIdentifiers: [app.spillway.ios.refresh]
         UIBackgroundModes: [fetch]

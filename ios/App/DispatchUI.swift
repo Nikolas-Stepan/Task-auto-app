@@ -1,4 +1,3 @@
-import Contacts
 import RelayDesign
 import SpillwayCore
 import SwiftUI
@@ -241,6 +240,9 @@ struct DelegateScreen: View {
                             .frame(minHeight: Grid.touch)
                         }
                         LabeledField(label: "Anything to add (optional)", text: $extra, prompt: "e.g. somewhere quiet, under 40 €")
+                        SectionHeader("Task details to share")
+                        Text(verbatim: BriefBuilder.build(item.task, extraInstructions: extra.trimmed))
+                            .relay(.bodySmall, c.ink).frame(maxWidth: .infinity, alignment: .leading)
                         SectionHeader("What leaves this iPhone")
                         ForEach(PrivacyDisclosure.build(chosen, model.settings.policy, searchProvider: SecretStore.get(braveKeyRef) == nil ? nil : "Brave Search"), id: \.self) { section in
                             MonoLabel(section.heading)
@@ -263,9 +265,8 @@ struct DelegateScreen: View {
     private func forward(_ item: TaskItem, _ provider: ProviderConfig) {
         sending = true
         Task {
-            // Asked here, where it is clear why: the AI can look at the calendar and contacts only on this iPhone.
+            // Asked here, where it is clear why: the AI can look at the calendar only on this iPhone.
             if model.settings.policy.calendar != .OFF { _ = await model.calendar.request() }
-            if CNContactStore.authorizationStatus(for: .contacts) == .notDetermined { _ = try? await CNContactStore().requestAccess(for: .contacts) }
             model.update { $0.disclosureAccepted.insert(provider.id) }
             let job = await dispatch.delegate(item, providerId: provider.id, extraInstructions: extra.trimmed.isEmpty ? nil : extra.trimmed)
             sending = false

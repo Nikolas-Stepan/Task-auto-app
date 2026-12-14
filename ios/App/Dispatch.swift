@@ -1,5 +1,4 @@
 import RelayDesign
-import Contacts
 import EventKit
 import Foundation
 import SpillwayCore
@@ -137,33 +136,9 @@ struct CreateCalendarEventTool: AgentTool {
     }
 }
 
-struct FindContactTool: AgentTool {
-    let spec = ToolSpec("find_contact", "Look up a person in the user's contacts by name. Returns phone numbers and e-mail addresses.",
-                        schema(["name"], ["name": prop("string", "Name as the user said it, e.g. 'Mum' or 'Anna'")]))
-    let sideEffect = false
-    func propose(_ args: JSON) async throws -> ProposedAction? { nil }
-
-    func execute(_ args: JSON, _ idempotencyKey: String, _ ctx: ToolContext) async throws -> ToolOutcome {
-        let q = try args.str("name")
-        guard CNContactStore.authorizationStatus(for: .contacts) == .authorized else {
-            return ToolOutcome(.FAILED, "Contacts access is not granted. Ask the user for the number or address.")
-        }
-        let keys = [CNContactFormatter.descriptorForRequiredKeys(for: .fullName), CNContactPhoneNumbersKey as CNKeyDescriptor, CNContactEmailAddressesKey as CNKeyDescriptor]
-        let found = (try? CNContactStore().unifiedContacts(matching: CNContact.predicateForContacts(matchingName: q), keysToFetch: keys)) ?? []
-        var out = [String](), names = Set<String>()
-        for c in found {
-            let name = CNContactFormatter.string(from: c, style: .fullName) ?? q
-            for p in c.phoneNumbers where out.count < 12 { out.append("\(name) – phone \(p.value.stringValue)"); names.insert(name) }
-            for e in c.emailAddresses where out.count < 12 { out.append("\(name) – email \(e.value)"); names.insert(name) }
-        }
-        if out.isEmpty { return ToolOutcome(.SUCCEEDED, "No contact matches \"\(q)\". Ask the user.") }
-        return ToolOutcome(.SUCCEEDED, out.joined(separator: "\n") + (names.count > 1 ? "\nSeveral people match – ask the user which one." : ""))
-    }
-}
-
 private let messageSchema = schema(["channel", "recipient_name", "address", "body"], [
     "channel": prop("string", "sms, email or whatsapp"), "recipient_name": prop("string", "Who it is for"),
-    "address": prop("string", "Phone number or e-mail"), "body": prop("string", "Message text"),
+    "address": prop("string", "Only an address provided by the user. Leave empty to let them choose the recipient in their messaging app."), "body": prop("string", "Message text"),
 ])
 
 /// Writes a message draft. Nothing is sent.
@@ -257,26 +232,17 @@ final class Dispatch: ObservableObject {
         var tools: [any AgentTool] = [FetchUrlTool(httpSend)]
         if SecretStore.get(braveKeyRef) != nil { tools.append(BraveSearchTool(httpSend, apiKey: { SecretStore.get(braveKeyRef) })) }
         tools += [ReadPreferencesTool { settings.current.preferences }, ReadCalendarTool(store: events), CreateCalendarEventTool(store: events),
-                  FindContactTool(), DraftMessageTool(), HandOffMessageTool(), PrepareOrderTool(), CheckoutOrderTool()]
+                  DraftMessageTool(), HandOffMessageTool(), PrepareOrderTool(), CheckoutOrderTool()]
         // Looked up on the main actor before the run starts; the runner calls this from its own task.
         let providers = Dictionary(uniqueKeysWithValues: settings.current.providers.compactMap { cfg in provider(cfg.id).map { (cfg.id, $0) } })
         return AgentRunner(store: store, providers: { providers[$0] }, tools: tools, policy: { settings.current.policy })
-    }
-
-    /// Only the sentence(s) this slip came from, not the whole brain dump.
-    private func sourceText(_ item: TaskItem) -> String? {
-        guard let model, let id = item.task.captureId, let cap = try? model.tasks.capture(id) else { return nil }
-        let words = item.task.title.lowercased().split { !$0.isLetter && !$0.isNumber }.filter { $0.count > 3 }
-        let sentences = (cap.editedTranscript ?? cap.transcript).split(omittingEmptySubsequences: true) { ".!?".contains($0) }
-        let hits = sentences.filter { s in words.contains { s.lowercased().contains($0) } }.map { $0.trimmingCharacters(in: .whitespaces) }
-        return hits.isEmpty ? nil : hits.joined(separator: ". ")
     }
 
     /// Creates the job, pauses the slip's reminders and starts work. The caller has shown the privacy notice.
     @discardableResult
     func delegate(_ item: TaskItem, providerId: String, extraInstructions: String?) async -> AgentJob? {
         guard let r = runner(), let model else { return nil }
-        let brief = BriefBuilder.build(item.task, sourceText: sourceText(item), extraInstructions: extraInstructions)
+        let brief = BriefBuilder.build(item.task, extraInstructions: extraInstructions)
         let job = r.newJob(taskId: item.task.id, occurrenceId: item.occurrence.id, title: item.task.title, brief: brief,
                            outcome: BriefBuilder.outcomeFor(item.task), providerId: providerId)
         do {
