@@ -29,28 +29,28 @@ jobs:
       - name: Generate project
         working-directory: ios
         run: brew install xcodegen && xcodegen generate
-      - name: Pick an available iPhone Simulator
+      - name: Pick large-display iPhone and iPad simulators
         run: |
           xcrun simctl list devices available -j > devices.json
           python3 - <<'PY' >> "$GITHUB_ENV"
           import json
           d = json.load(open('devices.json'))['devices']
-          choices = []
+          choices = {"SIM": [], "IPAD_SIM": []}
           for runtime, simulators in d.items():
               if 'iOS-' not in runtime:
                   continue
               for sim in simulators:
-                  if sim['name'].startswith('iPhone'):
-                      priority = (
-                          not ('iOS-18' in runtime),
-                          sim['name'] != 'iPhone 16',
-                          sim['name'],
-                      )
-                      choices.append((priority, sim['udid']))
-          if not choices:
-              raise SystemExit('No supported iPhone Simulator is installed')
-          pick = min(choices)[1]
-          print('SIM=' + pick)
+                  name = sim['name']
+                  if name.startswith('iPhone') and 'Pro Max' in name:
+                      choices["SIM"].append((name, runtime, sim['udid']))
+                  if name.startswith('iPad') and ('13-inch' in name or '13 inch' in name):
+                      choices["IPAD_SIM"].append((name, runtime, sim['udid']))
+          for key, devices in choices.items():
+              if not devices:
+                  raise SystemExit(f'No store-sized Simulator found for {key}')
+              name, runtime, udid = max(devices)
+              print(f'{key}={udid}')
+              print(f'{key}_NAME={name}')
           PY
       - name: Test models for the on-device engines
         run: |
@@ -85,6 +85,17 @@ jobs:
             -destination "id=$SIM" -derivedDataPath build -resultBundlePath build/Test.xcresult \
             EXCLUDED_ARCHS=x86_64 CODE_SIGNING_REQUIRED=NO 2>&1 | tee build/xcodebuild.log | grep -E "error|warning: unre|Test Case|\*\* |Testing|skipped|implemented in both" || true
           grep -q "TEST SUCCEEDED" build/xcodebuild.log
+      - name: Test iPad and capture store screenshots
+        working-directory: ios
+        run: |
+          set -o pipefail
+          mkdir -p shots/ipad
+          xcrun simctl bootstatus "$IPAD_SIM" -b
+          xcrun simctl status_bar "$IPAD_SIM" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 --batteryState unplugged --batteryLevel 100
+          TEST_RUNNER_SHOTS_DIR="$PWD/shots/ipad" xcodebuild test -project Spillway.xcodeproj -scheme Spillway \
+            -destination "id=$IPAD_SIM" -derivedDataPath build \
+            -parallel-testing-enabled NO -only-testing:SpillwayUITests/SmokeUITests/testTypeSortFileAndActOnASlip \
+            EXCLUDED_ARCHS=x86_64 CODE_SIGNING_REQUIRED=NO 2>&1 | tee build/ipad.log | tail -70
       - name: Crash reports
         if: always()
         run: |
@@ -121,4 +132,5 @@ jobs:
             ios/shots
             ios/build/xcodebuild.log
             ios/build/device.log
+            ios/build/ipad.log
           retention-days: 7
