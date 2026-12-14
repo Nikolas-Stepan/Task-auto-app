@@ -26,4 +26,4 @@ Manage microphone, notification, and calendar permissions in system settings. Yo
 
 ## Contact
 
-For privacy questions, use the repository’s issue tracker and leave any personal information out of your post. [Spillway support](https://github.com/Nikolas-Stepan/Task-auto-app/issues)
+For privacy questions, use the repository’s issue tracker and leave any personal information out of your post. [Spillway support](https://github.com/Nikolas-Stepan/spillway/issues)

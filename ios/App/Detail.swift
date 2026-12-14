@@ -270,7 +270,7 @@ struct SettingsScreen: View {
                 SectionHeader("About")
                 MonoText("Spillway " + (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""))
                 MonoText("No account required. AI providers are optional.")
-                Link(tr("Privacy policy"), destination: URL(string: "https://github.com/Nikolas-Stepan/Task-auto-app/blob/HEAD/PRIVACY.md")!)
+                Link(tr("Privacy policy"), destination: URL(string: "https://github.com/Nikolas-Stepan/spillway/blob/HEAD/PRIVACY.md")!)
                     .frame(minHeight: Grid.touch)
             }
             .onChange(of: scenePhase) { _, phase in if phase != .active { recoveryCode = nil } }

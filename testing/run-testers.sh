@@ -11,7 +11,7 @@
 # Usage: bash run-testers.sh [personas]      default personas: malik,grace
 set -euo pipefail
 
-APP_REPO=Nikolas-Stepan/Task-auto-app
+APP_REPO=Nikolas-Stepan/spillway
 TESTERS=spillway-testers
 PERSONAS=${1:-malik,grace}   # Android 12+ only: Spillway needs Android 12 (anna, kenji, ravi can't install it)
 

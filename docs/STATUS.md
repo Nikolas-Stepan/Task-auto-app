@@ -1,6 +1,6 @@
 # Platform status
 
-The [README](../README.md) tracks the public download and day-to-day usage. [GitHub Actions](https://github.com/Nikolas-Stepan/Task-auto-app/actions) lists checks against individual commits.
+The [README](../README.md) tracks the public download and day-to-day usage. [GitHub Actions](https://github.com/Nikolas-Stepan/spillway/actions) lists checks against individual commits.
 
 | Platform | Distribution | Requirements |
 | --- | --- | --- |

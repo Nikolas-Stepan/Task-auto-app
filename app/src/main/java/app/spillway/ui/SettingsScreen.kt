@@ -238,8 +238,8 @@ fun SettingsScreen(nav: NavController) {
             SectionTitle("Spillway " + app.spillway.BuildConfig.VERSION_NAME)
             Note("No account required. AI providers are optional.")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = { open(context, Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Nikolas-Stepan/Task-auto-app/blob/HEAD/PRIVACY.md"))) }) { Text(tr("Privacy policy")) }
-                TextButton(onClick = { open(context, Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Nikolas-Stepan/Task-auto-app/releases"))) }) { Text(tr("Releases")) }
+                TextButton(onClick = { open(context, Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Nikolas-Stepan/spillway/blob/HEAD/PRIVACY.md"))) }) { Text(tr("Privacy policy")) }
+                TextButton(onClick = { open(context, Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Nikolas-Stepan/spillway/releases"))) }) { Text(tr("Releases")) }
             }
         }
     }
