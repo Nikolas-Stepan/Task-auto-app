@@ -29,7 +29,7 @@ xcodegen generate
 open Spillway.xcodeproj
 ```
 
-Select the **Spillway** scheme and an iOS 18+ Simulator. For a physical device select your Apple development team for the app, share extension, and widgets. Configure and provision the corresponding bundle identifiers and App Group. See [the store checklist](RELEASE.md) for distribution.
+Select the **Spillway** scheme and an available iPhone or iPad Simulator. The app deployment target is iOS and iPadOS 17.0. For a physical device select your Apple development team for the app, share extension, and widgets. Configure and provision the corresponding bundle identifiers and App Group. See [the store checklist](RELEASE.md) for distribution.
 
 The shared Swift logic tests also run by themselves.
 

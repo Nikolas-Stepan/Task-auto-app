@@ -32,6 +32,8 @@ targets:
       # Translation tables, shared with the Android app. Copied as the folder "i18n".
       - path: ../shared/i18n
         type: folder
+      - path: ../shared/licenses
+        type: folder
     info:
       path: App/Info.plist
       properties:

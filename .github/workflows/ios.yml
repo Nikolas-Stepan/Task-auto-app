@@ -102,6 +102,8 @@ jobs:
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO 2>&1 | tee build/device.log | tail -80
           APP=build/Build/Products/Release-iphoneos/Spillway.app
           test -f "$APP/Assets.car"
+          test -f "$APP/licenses/ggml-MIT.txt"
+          test -f "$APP/licenses/Inter-OFL.txt"
           for bundle in "$APP" "$APP"/PlugIns/*.appex; do
             plutil -lint "$bundle/PrivacyInfo.xcprivacy"
           done

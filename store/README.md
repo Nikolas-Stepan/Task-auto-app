@@ -36,7 +36,7 @@ Set deadlines, recurring tasks, and reminders that fit your schedule. Use encryp
 
 **Review notes**
 
-Spillway opens without an account. To test capture, choose Type instead, enter “Buy milk, call Sam tomorrow at 6pm, pay rent on Friday,” review, and file. To test reminders, allow notifications. Enable microphone access for dictation. AI dispatch is optional and requires a separately configured provider API key.
+Spillway opens without an account. To test capture, choose Type a list on Desk, enter “Buy milk, call Sam tomorrow at 6pm, pay rent on Friday,” review, and file. To test reminders, allow notifications. Enable microphone access for dictation. AI dispatch is optional and requires a separately configured provider API key.
 
 ## Screenshots
 
@@ -44,7 +44,7 @@ Android screenshots from the signed preview at 1080 × 2160.
 
 [Welcome](screenshots/android/welcome.png) · [Capture](screenshots/android/capture.png) · [Review](screenshots/android/review.png) · [Desk](screenshots/android/desk.png) · [Search](screenshots/android/search.png)
 
-The iPhone images show actual Simulator sessions at 1206 × 2622. Use them as a reference and capture the primary App Store screenshot set in an accepted size for the device family you choose.
+The iPhone images show actual Simulator sessions at 1206 × 2622, an accepted size for the iPhone with Dynamic Island (medium display) category. iPadOS support also requires a 13-inch iPad screenshot set. [Apple screenshot specifications](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/)
 
 [Welcome](screenshots/ios/welcome.png) · [Review](screenshots/ios/review.png) · [Search](screenshots/ios/search.png) · [Schedule](screenshots/ios/schedule.png)
 
