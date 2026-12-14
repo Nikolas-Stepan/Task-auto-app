@@ -20,7 +20,7 @@ jobs:
       - run: swift test
         working-directory: ios/Packages/SpillwayCore
   app:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 100
     steps:
       - uses: actions/checkout@v4
@@ -29,19 +29,27 @@ jobs:
       - name: Generate project
         working-directory: ios
         run: brew install xcodegen && xcodegen generate
-      - name: Pick an iOS 18 iPhone Simulator (what the testers use)
+      - name: Pick an available iPhone Simulator
         run: |
           xcrun simctl list devices available -j > devices.json
           python3 - <<'PY' >> "$GITHUB_ENV"
           import json
           d = json.load(open('devices.json'))['devices']
-          pick = None
-          for wanted in ('iOS-18', 'iOS-'):
-              for rt in sorted(d, reverse=True):
-                  if wanted in rt:
-                      for dev in d[rt]:
-                          if dev['name'].startswith('iPhone 16') and pick is None:
-                              pick = dev['udid']
+          choices = []
+          for runtime, simulators in d.items():
+              if 'iOS-' not in runtime:
+                  continue
+              for sim in simulators:
+                  if sim['name'].startswith('iPhone'):
+                      priority = (
+                          not ('iOS-18' in runtime),
+                          sim['name'] != 'iPhone 16',
+                          sim['name'],
+                      )
+                      choices.append((priority, sim['udid']))
+          if not choices:
+              raise SystemExit('No supported iPhone Simulator is installed')
+          pick = min(choices)[1]
           print('SIM=' + pick)
           PY
       - name: Test models for the on-device engines
