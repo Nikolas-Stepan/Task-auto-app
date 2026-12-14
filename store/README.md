@@ -48,6 +48,10 @@ The iPhone images show actual Simulator sessions at 1206 × 2622, an accepted si
 
 [Welcome](screenshots/ios/welcome.png) · [Review](screenshots/ios/review.png) · [Search](screenshots/ios/search.png) · [Schedule](screenshots/ios/schedule.png)
 
+
+Simulator screenshots from the [App Store assets run](https://github.com/Nikolas-Stepan/Task-auto-app/actions/runs/49343417857).
+- **Large iPhone** (1320 × 2868) · [Welcome](screenshots/ios-large/welcome.png) · [Review](screenshots/ios-large/review.png) · [Desk](screenshots/ios-large/desk.png) · [Schedule](screenshots/ios-large/schedule.png)
+
 ## Listing links
 
 - [Public privacy policy](../PRIVACY.md)

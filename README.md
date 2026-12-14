@@ -14,7 +14,7 @@ This preview supports Android 12 and newer on 64-bit ARM phones. The iPhone app 
 2. Open the downloaded file. If Android asks, temporarily allow installs from the app that opened it, then return to the installer and tap **Install**. You can turn that permission back off after installation.
 3. Open Spillway and choose **Type a list** or tap the example. Review the slips, then file them. Allow notifications when you want reminders.
 
-For updates, install the new APK over the existing installation. The older **apk-latest** debug build appears as a separate app. If you have data there, use **Settings → Backups** in the debug build to export a backup and write down its recovery code. Restore the file from Settings in the preview and verify your tasks before removing the old app. Each version has its own settings, models, and AI connections.
+For updates, install the new APK over the existing installation. The older **apk-latest** debug build appears as a separate app. If you have data there, use **Settings → Backups** in the debug build to export a backup and write down its recovery code. Restore the file from Settings in the preview and verify your tasks before removing the old app. Each version has its own settings, models, and AI connections. Keep the recovery code from the installation that created the backup.
 
 If Android reports that the app is incompatible or blocks the install, check your OS version and whether your device or region permits APK installs. [Android developer verification](https://developer.android.com/developer-verification)
 
