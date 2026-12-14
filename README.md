@@ -29,6 +29,12 @@ If Android reports that the app is incompatible or blocks the install, check you
 
 A deadline, a recurring task, and a reminder are separate. Android may delay or suppress alerts based on system settings, quiet hours, or battery restrictions. [Troubleshooting reminders](docs/REMINDERS.md)
 
+## Preview
+
+<img src="store/screenshots/android/welcome.png" alt="Spillway Desk with typing and dictation options" width="220"> <img src="store/screenshots/android/review.png" alt="Reviewing a checklist and a task with a deadline" width="220">
+
+[More screenshots and store materials](store/)
+
 ## Build or get help
 
 - [Build Android and iPhone](docs/SETUP.md)

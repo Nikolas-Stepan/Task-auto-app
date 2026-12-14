@@ -40,6 +40,10 @@ Spillway opens without an account. To test capture, choose Type instead, enter �
 
 ## Screenshots
 
+Android screenshots from the signed preview at 1080 × 2160.
+
+[Welcome](screenshots/android/welcome.png) · [Capture](screenshots/android/capture.png) · [Review](screenshots/android/review.png) · [Desk](screenshots/android/desk.png) · [Search](screenshots/android/search.png)
+
 The iPhone images show actual Simulator sessions at 1206 × 2622. Use them as a reference and capture the primary App Store screenshot set in an accepted size for the device family you choose.
 
 [Welcome](screenshots/ios/welcome.png) · [Review](screenshots/ios/review.png) · [Search](screenshots/ios/search.png) · [Schedule](screenshots/ios/schedule.png)
