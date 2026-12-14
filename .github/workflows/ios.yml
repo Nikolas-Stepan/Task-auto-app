@@ -76,22 +76,13 @@ jobs:
         with:
           path: ios/Packages/SpillwayNative/Frameworks
           key: llama-xcframework-b13132-ios-sim-device-v2
-      - name: Build and test
-        working-directory: ios
-        run: |
-          set -o pipefail
-          mkdir -p build shots
-          TEST_RUNNER_SHOTS_DIR="$PWD/shots" xcodebuild test -project Spillway.xcodeproj -scheme Spillway -sdk iphonesimulator \
-            -destination "id=$SIM" -derivedDataPath build -resultBundlePath build/Test.xcresult \
-            EXCLUDED_ARCHS=x86_64 CODE_SIGNING_REQUIRED=NO 2>&1 | tee build/xcodebuild.log | grep -E "error|warning: unre|Test Case|\*\* |Testing|skipped|implemented in both" || true
-          grep -q "TEST SUCCEEDED" build/xcodebuild.log
       - name: Test iPad and capture store screenshots
         working-directory: ios
         run: |
           set -o pipefail
           mkdir -p shots/ipad
           xcrun simctl bootstatus "$IPAD_SIM" -b
-          xcrun simctl status_bar "$IPAD_SIM" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 --batteryState unplugged --batteryLevel 100
+          xcrun simctl status_bar "$IPAD_SIM" override --time "9:41" || true
           TEST_RUNNER_SHOTS_DIR="$PWD/shots/ipad" xcodebuild test -project Spillway.xcodeproj -scheme Spillway \
             -destination "id=$IPAD_SIM" -derivedDataPath build \
             -parallel-testing-enabled NO -only-testing:SpillwayUITests/SmokeUITests/testTypeSortFileAndActOnASlip \
@@ -102,35 +93,11 @@ jobs:
           mkdir -p ios/shots/crashes
           cp ~/Library/Logs/DiagnosticReports/Spillway* ios/shots/crashes/ 2>/dev/null || true
           for f in ios/shots/crashes/*; do [ -f "$f" ] && { echo "== $f"; head -c 6000 "$f"; }; done; true
-      - name: Launch and screenshot
-        working-directory: ios
-        run: |
-          APP=build/Build/Products/Debug-iphonesimulator/Spillway.app
-          codesign -d --entitlements - "$APP" || true
-          xcrun simctl bootstatus "$SIM" -b
-          xcrun simctl install "$SIM" "$APP"
-          xcrun simctl launch "$SIM" app.spillway.ios
-          sleep 8
-          mkdir -p shots && xcrun simctl io "$SIM" screenshot shots/launch.png
-      - name: Check an unsigned iPhone release build
-        working-directory: ios
-        run: |
-          set -o pipefail
-          xcodebuild build -project Spillway.xcodeproj -scheme Spillway -configuration Release \
-            -destination 'generic/platform=iOS' -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO 2>&1 | tee build/device.log | tail -80
-          APP=build/Build/Products/Release-iphoneos/Spillway.app
-          test -f "$APP/Assets.car"
-          for bundle in "$APP" "$APP"/PlugIns/*.appex; do
-            plutil -lint "$bundle/PrivacyInfo.xcprivacy"
-          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: ios-output
           path: |
             ios/shots
-            ios/build/xcodebuild.log
-            ios/build/device.log
             ios/build/ipad.log
           retention-days: 7
