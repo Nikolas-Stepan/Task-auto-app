@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Nikolas-Stepan/spillway/releases/tag/v0.2.0"><img alt="Release" src="https://img.shields.io/github/v/release/Nikolas-Stepan/spillway?label=release&color=f0b429"></a>
+  <a href="https://github.com/Nikolas-Stepan/spillway/releases/tag/v0.2.0"><img alt="Release" src="https://img.shields.io/badge/release-v0.2.0%20preview-f0b429"></a>
   <a href="https://github.com/Nikolas-Stepan/spillway/actions/workflows/android-apk.yml"><img alt="Android build" src="https://github.com/Nikolas-Stepan/spillway/actions/workflows/android-apk.yml/badge.svg"></a>
   <a href="https://github.com/Nikolas-Stepan/spillway/actions/workflows/ios.yml"><img alt="iOS build" src="https://github.com/Nikolas-Stepan/spillway/actions/workflows/ios.yml/badge.svg"></a>
   <img alt="Android 12+" src="https://img.shields.io/badge/Android-12%2B%20ARM64-3ddc84?logo=android&logoColor=white">
